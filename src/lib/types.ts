@@ -58,7 +58,6 @@ export interface Client {
   defaultRate?: number;
   currency?: string;
   notes?: string;
-  /** Set while archived: kept and still linked to its projects, but out of the active list and the client pickers. */
   archivedAt?: number;
   createdAt: number;
   updatedAt: number;
@@ -74,7 +73,6 @@ export interface NewClient {
   notes?: string;
 }
 
-/** A patch: omitted fields stay; `null` clears an optional one. */
 export interface UpdateClient {
   name?: string;
   email?: string | null;
@@ -119,7 +117,6 @@ export interface NewProject {
   hourlyRate?: number;
 }
 
-/** A patch: omitted fields stay; `null` clears an optional one. */
 export interface UpdateProject {
   clientId?: string | null;
   name?: string;
@@ -146,7 +143,6 @@ export interface InvoiceLine {
   description: string;
   startedAt?: number | null;
   endedAt?: number | null;
-  /** Hundredths: 150 is 1.50 hours (or 1.5 of any unit). */
   quantityHundredths: number;
   unit: string;
   rateCents: number;
@@ -197,10 +193,6 @@ export interface InvoiceDraftInput {
   billToName: string;
   billToAddress?: string;
   billToEmail?: string;
-  /**
-   * The From block: defaulted from Invoice settings at creation; name and
-   * address are required to finalize.
-   */
   fromName: string;
   fromAddress: string;
   fromEmail?: string;
@@ -265,7 +257,6 @@ export interface TimeEntry {
   createdAt: number;
   updatedAt: number;
   deletedAt?: number;
-  /** Where the description came from; only `template` text is rebuilt. */
   descriptionOrigin: "template" | "ai" | "user" | string;
   ai?: EntryAi;
   dominantApp?: string;
@@ -294,7 +285,6 @@ export interface Dominant {
 }
 
 export interface Alternative {
-  /** Absent on the project field means "No project". */
   valueId?: string;
   confidence: number;
 }
@@ -342,25 +332,16 @@ export type AiLlmReason =
 
 export interface AiStatus {
   engine: "full" | "fallback" | "rules" | "starting";
-  /**
-   * `local` is a GGUF model run by the bundled server. `none` when no language model is chosen or
-   * no provider is installed (Windows, or a build without the sidecar).
-   */
   provider: "apple" | "local" | "none";
-  /** `loading` while the local runtime starts or its model loads. */
   llm: "ready" | "loading" | "unavailable";
-  /** Present only while `llm` is unavailable. */
   llmReason?: AiLlmReason;
   embed: "ready" | "none";
   personal: boolean;
   runtime: "running" | "stopped" | "unavailable";
-  /** Where the local model runs; absent while no local runtime runs. */
   device?: "gpu" | "cpu";
-  /** Present when `device` is the CPU only because the GPU failed. */
   deviceReason?: "gpuFailed";
   os?: string;
   queued: number;
-  /** Verdicts calibration has learned from; the curve starts at 50. */
   outcomes: number;
   calibrated: boolean;
   retrain: "idle" | "queued" | "running";
@@ -373,7 +354,6 @@ export interface ArtifactVersion {
   trainedAt: number;
   examples: number;
   holdoutAccuracy?: number;
-  /** False when it lost the holdout comparison, or was superseded. */
   active: boolean;
 }
 
@@ -454,7 +434,6 @@ export interface ActivitySegment {
   url?: string | null;
   domain?: string | null;
   entryId?: string | null;
-  /** Captured in a private browsing window; its title and address are erased once its entry is classified. */
   private?: boolean;
 }
 
@@ -472,10 +451,6 @@ export interface ActivitySnapshot {
   trackingActive?: boolean;
 }
 
-/**
- * Lightweight push (1Hz focused / 30s background): `ActivitySnapshot` minus
- * `segments`; structural changes arrive as a full snapshot.
- */
 export interface ActivityTick {
   current: ActivitySegment | null;
   trackedMs: number;
@@ -548,10 +523,6 @@ export type ProjectsTab = "active" | "completed" | "archived";
 export type ClientsTab = "active" | "archived";
 export type ProjectsRange = "week" | "month" | "30d" | "all";
 
-/**
- * Multi-select narrowing by id. `"none"` matches no client, project or
- * category; empty matches all.
- */
 export interface TimesheetFilters {
   clientIds?: string[];
   projectIds?: string[];
@@ -645,7 +616,6 @@ export interface EntryQuery extends EntryFilters {
 export type RollupGroup = EntriesGroup | "none";
 
 export interface RollupCell {
-  /** Group id or name; absent is "No project", "Uncategorized", etc. */
   key?: string | null;
   bucket: number;
   ms: number;
@@ -761,7 +731,6 @@ export interface PermissionInfo {
   name: string;
   description: string;
   required: boolean;
-  /** Whether it is working: Accessibility is judged by a probe, not by the flag. */
   state: AccessibilityState;
   granted: boolean;
   settingsUrl: string;

@@ -13,7 +13,6 @@ interface SegmentedControlProps<T extends string | number> {
   largeTarget?: boolean;
 }
 
-/** A radio group styled as one pill, on real radio inputs for arrow keys and screen readers. */
 export function SegmentedControl<T extends string | number>({
   name,
   value,

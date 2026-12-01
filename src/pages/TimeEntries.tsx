@@ -146,9 +146,7 @@ function readViews(key: string): SavedView[] {
 function writeViews(key: string, views: SavedView[]): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(views));
-  } catch {
-    // Storage can be unavailable; the view just won't persist.
-  }
+  } catch {}
 }
 
 interface GroupLabel {
@@ -299,7 +297,6 @@ export function TimeEntries({ route, navigate, replace }: TimeEntriesProps) {
     loadTotals();
   }, [loadTotals]);
 
-  // Every mutation elsewhere lands here; refetch shortly after the burst.
   const burst = useRef<number | undefined>(undefined);
   const bump = (): void => {
     window.clearTimeout(burst.current);
@@ -328,7 +325,6 @@ export function TimeEntries({ route, navigate, replace }: TimeEntriesProps) {
   };
 
   const rewriteViews = (change: (stored: SavedView[]) => SavedView[]): void => {
-    // Until the open account is known, the key could be another account's.
     if (accounts === null) return;
     const next = change(readViews(viewsKey));
     setViews(next);
@@ -568,7 +564,6 @@ export function TimeEntries({ route, navigate, replace }: TimeEntriesProps) {
               value={view}
               onChange={(next) => setRoute({ view: next })}
             />
-            {/* Hidden rather than removed on Log, so the tabs keep their place. */}
             <div
               aria-hidden={view === "log"}
               className={`flex items-center gap-2 pb-1.5 text-[12px] text-fg-soft ${
@@ -938,8 +933,6 @@ function PivotTable({
   const groupName = GROUP_OPTIONS.find((g) => g.value === groupBy)?.label;
   return (
     <div className="shape-bleed-table overflow-x-auto rounded-xl border border-line bg-panel">
-      {/* Separate borders on the cells: WebKit drops collapsed borders under
-          the sticky first column. */}
       <table className="w-full min-w-max border-separate border-spacing-0 text-[12px]">
         <thead>
           <tr className="font-semibold text-[10.5px] text-fg-faint uppercase tracking-wider *:border-line *:border-b">
@@ -1029,7 +1022,6 @@ function PivotRowView({
   return (
     <>
       <tr className="group hover:bg-surface *:border-line-soft *:border-b">
-        {/* Sticky cells stay opaque, so the row tint is layered on top. */}
         <td className="sticky left-0 bg-panel px-3 py-1.5 group-hover:[background-image:linear-gradient(var(--bg-surface-1),var(--bg-surface-1))]">
           <button
             type="button"
@@ -1381,7 +1373,6 @@ function LogView({
   return (
     <div className="shape-bleed-table flex h-full min-h-[320px] flex-col overflow-hidden rounded-xl border border-line bg-panel">
       <div
-        // Reserves the list's scrollbar gutter so the columns line up.
         className="grid shrink-0 items-center gap-3 overflow-y-hidden border-line border-b bg-surface px-3 py-2 font-semibold text-[10.5px] text-fg-faint tracking-wider [scrollbar-gutter:stable]"
         style={{ gridTemplateColumns: template }}
       >

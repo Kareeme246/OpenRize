@@ -1,6 +1,3 @@
-//! Data folder choice: older Windows builds used Roaming AppData, current ones Local. The app calls
-//! [`adopt`] at startup to move old contents; `rize` calls [`choose`], the same rule read-only. A
-//! marker file in the new folder marks a move under way; "has data" means a db or account list.
 use std::collections::hash_map::DefaultHasher;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions};
@@ -13,13 +10,8 @@ use crate::state::lock_stores;
 
 const STAGING_PREFIX: &str = ".migrating-";
 
-/// Holds the old folder's path in `local` while a move is under way; present means it was
-/// interrupted, so the account list can already be in `local` while the database is still in
-/// `legacy`. Not data. (Not under `STAGING_PREFIX`, which is swept as leftover copies.)
 const MARKER_FILE: &str = ".moving-from";
 
-/// The two file system operations a move uses, replaceable so tests can make a
-/// rename cross volumes or a copy fail part-way.
 struct Io<'a> {
     rename: &'a dyn Fn(&Path, &Path) -> io::Result<()>,
     copy: &'a dyn Fn(&Path, &Path) -> io::Result<u64>,
@@ -46,14 +38,10 @@ fn marker_path(local: &Path) -> PathBuf {
     local.join(MARKER_FILE)
 }
 
-/// Whether a move into `local` was started and not finished. The data may be split between the
-/// folders, so `rize` refuses to edit; the app finishes the move at its next start.
 pub fn move_unfinished(local: &Path) -> bool {
     marker_path(local).is_file()
 }
 
-/// The folder holding the data, read-only: `local` once it has data (or neither does), else
-/// `legacy`. While a move is unfinished, `legacy` as long as it still has the database.
 pub fn choose(legacy: &Path, local: &Path) -> PathBuf {
     if legacy == local {
         return local.to_path_buf();
@@ -68,8 +56,6 @@ pub fn choose(legacy: &Path, local: &Path) -> PathBuf {
     }
 }
 
-/// Where the data is when a move did not complete. The database decides,
-/// since the account list may have been moved before it.
 fn unfinished_dir(legacy: &Path, local: &Path) -> PathBuf {
     if legacy.join(DATABASE_FILE).is_file() || (!has_data(local) && has_data(legacy)) {
         legacy.to_path_buf()
@@ -78,9 +64,6 @@ fn unfinished_dir(legacy: &Path, local: &Path) -> PathBuf {
     }
 }
 
-/// The folder to open at startup, moving data from `legacy` into `local` when only `legacy` has
-/// any. Nothing is merged; on failure everything is put back and `legacy` serves this launch. Call
-/// before any store is open: it takes the old folder's lock itself, waiting out `rize`.
 pub fn adopt(legacy: &Path, local: &Path) -> PathBuf {
     adopt_with(legacy, local, &REAL_IO)
 }
@@ -154,15 +137,11 @@ fn migrate(legacy: &Path, local: &Path, io: &Io, resuming: bool) -> Result<(), S
     drop(lock);
     match result {
         Ok(()) => {
-            // The lock file was not moved (it is only a lock, and a stray one
-            // in the new folder would not mean anything); tidy up what is left.
             let _ = fs::remove_file(legacy.join(LOCK_FILE));
             let _ = fs::remove_dir(legacy);
             finish(local)
         }
         Err(error) => {
-            // Back where it started, so the next launch begins afresh; an
-            // interrupted or part-moved state keeps the marker.
             if error.clean && !resuming {
                 remove_entry(&marker_path(local));
             }
@@ -186,7 +165,6 @@ fn write_marker(local: &Path, legacy: &Path) -> io::Result<()> {
     file.sync_all()
 }
 
-/// Moves last, so an interruption leaves the old folder looking like the one with data.
 fn rank(name: &OsStr) -> u8 {
     let name = name.to_string_lossy();
     if name == DATABASE_FILE {
@@ -201,7 +179,6 @@ fn rank(name: &OsStr) -> u8 {
 }
 
 fn crosses_devices(error: &io::Error) -> bool {
-    // ERROR_NOT_SAME_DEVICE on Windows, EXDEV elsewhere.
     const NOT_SAME_DEVICE: i32 = if cfg!(windows) { 17 } else { 18 };
     error.kind() == io::ErrorKind::CrossesDevices || error.raw_os_error() == Some(NOT_SAME_DEVICE)
 }
@@ -211,15 +188,11 @@ fn move_entries(legacy: &Path, local: &Path, io: &Io, resuming: bool) -> Result<
         .map_err(|error| MoveError::clean(format!("could not list the old folder: {error}")))?
         .filter_map(|entry| entry.ok())
         .map(|entry| entry.file_name())
-        // The lock is only a lock, settings and model files are not data, and the marker is ours.
         .filter(|name| {
             name != LOCK_FILE && name != CONFIG_DIR && name != MODELS_DIR && name != MARKER_FILE
         })
         .collect();
     names.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.cmp(b)));
-    // Nothing already in the new folder is replaced: refuse before moving any, except when
-    // resuming, where an entry on both sides that verifies identical was already published and the
-    // old one goes.
     let mut pending: Vec<OsString> = Vec::new();
     for name in names {
         let theirs = local.join(&name);
@@ -276,15 +249,11 @@ fn move_entries(legacy: &Path, local: &Path, io: &Io, resuming: bool) -> Result<
     Ok(())
 }
 
-/// Copies every entry into a staging folder in `local`, verifies it, renames it into place, then
-/// removes the old ones. Holding the old lock keeps the `.db`/`-wal`/`-shm` set consistent; a raw
-/// copy, not SQLite's backup API, since the folder holds one database per account.
 fn copy_entries(legacy: &Path, local: &Path, names: &[OsString], io: &Io) -> Result<(), MoveError> {
     let staging = local.join(format!("{STAGING_PREFIX}{}", uuid::Uuid::now_v7().simple()));
     fs::create_dir(&staging)
         .map_err(|error| MoveError::clean(format!("could not create a copy folder: {error}")))?;
     let result = copy_and_publish(legacy, local, &staging, names, io);
-    // Holds only the unpublished remainder of a failed copy; empty otherwise.
     let _ = fs::remove_dir_all(&staging);
     result
 }
@@ -304,8 +273,6 @@ fn copy_and_publish(
         if let Err(error) = (io.rename)(&staging.join(name), &local.join(name)) {
             let mut clean = true;
             for done in published.iter().rev() {
-                // The originals are intact, so a copy that will not go back
-                // to staging is simply deleted.
                 if (io.rename)(&local.join(done), &staging.join(done)).is_err()
                     && !remove_entry(&local.join(done))
                 {
@@ -322,8 +289,6 @@ fn copy_and_publish(
         }
         published.push(name);
     }
-    // The new folder is complete and verified: the old entries can go. A
-    // failure here costs only tidiness, since the new folder wins from now on.
     for name in names.iter().rev() {
         let path = legacy.join(name);
         if let Err(error) = remove_entry_checked(&path) {
@@ -422,7 +387,6 @@ fn trees_equal(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// A crash mid-copy leaves a staging folder behind: ours, and only a copy.
 fn remove_stale_staging(local: &Path) {
     let Ok(entries) = fs::read_dir(local) else {
         return;
@@ -469,8 +433,6 @@ mod tests {
         Io { rename, ..REAL_IO }
     }
 
-    /// Renames as if the old folder were on another volume: only moves out of
-    /// it fail, the way a rename across volumes does.
     fn crossing(legacy: &Path) -> impl Fn(&Path, &Path) -> io::Result<()> + '_ {
         move |from, to| {
             if from.starts_with(legacy) {
@@ -492,7 +454,6 @@ mod tests {
         assert_eq!(adopt(&legacy, &local), local);
         assert!(!legacy.exists() && !local.exists());
 
-        // A legacy folder with no data (only a stray lock) is not data either.
         fs::create_dir_all(&legacy).unwrap();
         fs::write(legacy.join("app.lock"), "").unwrap();
         assert_eq!(adopt(&legacy, &local), local);
@@ -505,7 +466,6 @@ mod tests {
         let root = temp_dir("choose");
         let (legacy, local) = (root.join("roaming"), root.join("local"));
         legacy_install(&legacy);
-        // Local exists (WebView2) but holds no data yet: the old folder.
         fs::create_dir_all(local.join("EBWebView")).unwrap();
         assert_eq!(choose(&legacy, &local), legacy);
         assert!(legacy.join("activity.db").is_file());
@@ -607,7 +567,6 @@ mod tests {
         let (legacy, local) = (root.join("roaming"), root.join("local"));
         legacy_install(&legacy);
 
-        // The database is the last entry to move, so everything else has gone.
         let fail_on_database = |from: &Path, to: &Path| {
             if from.file_name() == Some(OsStr::new(DATABASE_FILE)) && to.starts_with(&local) {
                 return Err(io::Error::from(io::ErrorKind::PermissionDenied));
@@ -654,8 +613,6 @@ mod tests {
             }
             real_rename(from, to)
         };
-        // accounts.json is stranded in the new folder, but the database is
-        // still in the old one, so that is where the app opens.
         assert_eq!(adopt_with(&legacy, &local, &with_rename(&broken)), legacy);
         assert_eq!(
             fs::read_to_string(local.join("accounts.json")).unwrap(),
@@ -688,7 +645,6 @@ mod tests {
         let root = temp_dir("resume");
         let (legacy, local) = (root.join("roaming"), root.join("local"));
         legacy_install(&legacy);
-        // What a crash after the first entries leaves behind.
         fs::create_dir_all(&local).unwrap();
         fs::rename(legacy.join("invoices"), local.join("invoices")).unwrap();
         assert_eq!(choose(&legacy, &local), legacy);
@@ -718,13 +674,10 @@ mod tests {
         let (legacy, local) = (root.join("roaming"), root.join("local"));
         fs::create_dir_all(local.join(CONFIG_DIR)).unwrap();
         fs::write(local.join("config/settings.json"), "mine").unwrap();
-        // Only settings in local: no data there, so the old folder still wins.
         assert!(!has_data(&local));
         legacy_install(&legacy);
         assert_eq!(choose(&legacy, &local), legacy);
 
-        // A config folder in the old one (never written by a build, but it
-        // would not be ours to move) stays, and keeps the folder alive.
         fs::create_dir_all(legacy.join(CONFIG_DIR)).unwrap();
         fs::write(legacy.join("config/settings.json"), "theirs").unwrap();
 
@@ -742,7 +695,6 @@ mod tests {
         let (legacy, local) = (root.join("roaming"), root.join("local"));
         fs::create_dir_all(local.join(MODELS_DIR)).unwrap();
         fs::write(local.join("models/small.gguf"), "mine").unwrap();
-        // Models alone are not data, so the old folder still wins.
         assert!(!has_data(&local));
         legacy_install(&legacy);
         assert_eq!(choose(&legacy, &local), legacy);
@@ -821,7 +773,6 @@ mod tests {
         let (legacy, local) = (root.join("roaming"), root.join("local"));
         legacy_install(&legacy);
         let renames = crossing(&legacy);
-        // Same size, different bytes: only the fingerprint can tell.
         let flips_the_database = |from: &Path, to: &Path| {
             if from.file_name() == Some(OsStr::new(DATABASE_FILE))
                 && from.parent() == Some(legacy.as_path())
@@ -849,7 +800,6 @@ mod tests {
         let (legacy, local) = (root.join("roaming"), root.join("local"));
         legacy_install(&legacy);
         let crosses = crossing(&legacy);
-        // Moving the copied database into place fails, after the rest went.
         let publish_fails = |from: &Path, to: &Path| {
             let from_staging = from
                 .parent()
@@ -876,8 +826,6 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 
-    /// Runs `adopt_with` and lets it die when `io` panics, as a power cut does:
-    /// nothing after the panicking operation happens, no cleanup runs.
     fn crash_during(legacy: &Path, local: &Path, io: &Io) {
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             adopt_with(legacy, local, io)
@@ -916,11 +864,9 @@ mod tests {
         };
         crash_during(&legacy, &local, &with_rename(&cut));
 
-        // The account list is in the new folder, the database is not.
         assert!(move_unfinished(&local));
         assert!(local.join("accounts.json").is_file() && has_data(&local));
         assert!(legacy.join("activity.db").is_file());
-        // rize is pointed at the database, and the next launch finishes.
         assert_eq!(choose(&legacy, &local), legacy);
         assert_eq!(adopt(&legacy, &local), local);
         assert_whole_in(&local, &legacy);
@@ -945,7 +891,6 @@ mod tests {
         };
         crash_during(&legacy, &local, &with_rename(&cut));
 
-        // The account list is published, the originals are all still there.
         assert!(move_unfinished(&local));
         assert!(local.join("accounts.json").is_file() && !local.join("activity.db").exists());
         assert!(legacy.join("activity.db").is_file() && legacy.join("accounts.json").is_file());
@@ -953,7 +898,6 @@ mod tests {
         assert_eq!(adopt(&legacy, &local), local);
         assert_whole_in(&local, &legacy);
 
-        // The same cut again, this time resumed across volumes too.
         let (legacy, local) = (root.join("roaming2"), root.join("local2"));
         legacy_install(&legacy);
         let crosses = crossing(&legacy);
@@ -986,7 +930,6 @@ mod tests {
             real_rename(from, to)
         };
         crash_during(&legacy, &local, &with_rename(&cut));
-        // Something else put a different file where an old entry would go.
         fs::remove_dir_all(local.join("invoices")).unwrap();
         fs::write(local.join("invoices"), "not the folder").unwrap();
         fs::create_dir_all(legacy.join("invoices")).unwrap();
@@ -1009,7 +952,6 @@ mod tests {
         fs::create_dir_all(&legacy).unwrap();
         fs::create_dir_all(&local).unwrap();
         fs::write(local.join(MARKER_FILE), legacy.to_string_lossy().as_bytes()).unwrap();
-        // The marker alone is not data.
         assert!(!has_data(&local));
         assert_eq!(choose(&legacy, &local), local);
 

@@ -1,7 +1,3 @@
-//! The `openrize-ml` Swift sidecar: spawned lazily, JSON lines over stdio,
-//! restarted with backoff after a crash, stopped after ten idle minutes.
-//! Protocol: `swift/Sources/openrize-ml/Protocol.swift`.
-
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Stdio};
@@ -14,7 +10,6 @@ use serde_json::{json, Value};
 
 use super::spawn;
 
-/// Must match `protocolVersion` in the sidecar's Entry.swift.
 const PROTOCOL_VERSION: &str = "1";
 const BINARY_NAME: &str = "openrize-ml";
 pub const IDLE_STOP_AFTER: Duration = Duration::from_secs(10 * 60);
@@ -226,7 +221,6 @@ impl Sidecar {
                     return Ok(reply.get("r").cloned().unwrap_or(Value::Null));
                 }
                 Err(RecvTimeoutError::Timeout) => {
-                    // A stuck generation holds the process; start over.
                     self.crashed();
                     return Err(format!("{method} timed out after {}s", timeout.as_secs()));
                 }
@@ -256,8 +250,6 @@ impl Drop for Sidecar {
     }
 }
 
-/// Tauri places `externalBin` binaries next to the app executable, both in
-/// `tauri dev` (target/debug) and in the bundle (Contents/MacOS).
 fn locate() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let path = exe.parent()?.join(BINARY_NAME);

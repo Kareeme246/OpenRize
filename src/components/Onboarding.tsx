@@ -41,7 +41,6 @@ function Screen({
   onFinish: () => void;
 }) {
   const showToast = useToast();
-  // Marks onboarding done first, so the restarted app does not show it again.
   const { relaunching, failed, relaunch } = useRelaunch(api.finishOnboarding);
   const action = onboardingAction(step);
   const [permissions, setPermissions] = useState<PermissionInfo[]>([]);

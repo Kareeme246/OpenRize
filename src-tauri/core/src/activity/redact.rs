@@ -1,7 +1,3 @@
-//! Erases private-window titles, URLs and domains once their entry is classified or
-//! [`BACKSTOP_MS`] has passed. `secure_delete` and [`scrub_wal`] stop old bytes lingering;
-//! private segments skip the title search index.
-
 use rusqlite::Connection;
 
 use super::REBUILD_WINDOW_MS;
@@ -10,9 +6,6 @@ use crate::capture::PRIVATE_TITLE;
 pub const BACKSTOP_MS: u64 = REBUILD_WINDOW_MS;
 
 pub fn redact_private_detail(conn: &Connection, now: u64) -> Result<usize, String> {
-    // The literals below are the ones in the `idx_segments_private_detail`
-    // partial index, which is what keeps this cheap when nothing is due:
-    // SQLite only uses a partial index for a query that repeats its condition.
     let changed = conn
         .execute(
             &format!(
@@ -44,8 +37,6 @@ pub fn redact_private_detail(conn: &Connection, now: u64) -> Result<usize, Strin
     Ok(changed)
 }
 
-/// Truncates the write-ahead log, which holds the pre-erase page. It never waits: if a reader holds
-/// the log it is skipped and a later checkpoint rewrites it.
 pub fn scrub_wal(conn: &Connection) {
     let wait = std::time::Duration::from_secs(5);
     if conn.busy_timeout(std::time::Duration::ZERO).is_err() {
@@ -324,7 +315,6 @@ mod tests {
                 [&id],
             )
             .unwrap();
-        // "Retry" must still be able to read the titles.
         assert_eq!(redact_private_detail(&store.conn, 3 * HOUR).unwrap(), 0);
 
         store

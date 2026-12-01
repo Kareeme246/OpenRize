@@ -1,7 +1,3 @@
-//! `rize --dry-run` end to end with the app closed (harness as in `offline.rs`): every
-//! confirmable command can be previewed, resolves and refuses as the real one does, and
-//! changes nothing.
-
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -174,7 +170,6 @@ fn every_confirmed_command_previews_and_changes_nothing() {
         (&["categories", "rm", "spare"], "categoryDelete"),
     ];
     for (args, operation) in commands {
-        // The real command refuses without --yes off a terminal; the dry run needs neither.
         let (code, _, exit) = store.fail(args);
         assert_eq!((code.as_str(), exit), ("INVALID_ARGUMENT", 2), "{args:?}");
         let data = store.dry(args);

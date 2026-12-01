@@ -1,6 +1,3 @@
-//! How rize reads times and ranges. Everything is local time; weeks start on
-//! Monday, as they do in the app.
-
 use chrono::{
     DateTime, Datelike, Days, Local, LocalResult, Months, NaiveDate, NaiveDateTime, NaiveTime,
     TimeZone, Utc, Weekday,
@@ -38,7 +35,6 @@ pub fn named(word: &str, today: NaiveDate) -> Option<Span> {
         "last-month" => month(first - Months::new(1)),
         other => {
             let weekday: Weekday = other.parse().ok()?;
-            // The most recent such day, today included.
             let back =
                 (7 + today.weekday().num_days_from_monday() - weekday.num_days_from_monday()) % 7;
             day(today - Days::new(u64::from(back)))
@@ -46,8 +42,6 @@ pub fn named(word: &str, today: NaiveDate) -> Option<Span> {
     })
 }
 
-/// A point in time in epoch milliseconds. A whole day (a date or a word)
-/// gives its first millisecond, or with `end` the first millisecond after it.
 pub fn instant(input: &str, end: bool, today: NaiveDate) -> Result<u64, String> {
     let error = || format!("expected {HELP}, not \"{input}\"");
     let span = if let Some(span) = named(input, today) {
@@ -81,8 +75,6 @@ pub fn instant(input: &str, end: bool, today: NaiveDate) -> Result<u64, String> 
     u64::try_from(utc.timestamp_millis()).map_err(|_| "times must be on or after 1970-01-01".into())
 }
 
-/// `[from, to)` from the range flags: `--period`, or `--from`/`--to` (each
-/// defaulting to its side of `default`), or `--last`.
 pub fn range(
     period: Option<&str>,
     from: Option<&str>,
@@ -112,7 +104,6 @@ pub fn range(
     Ok((from, to))
 }
 
-/// `90m`, `12h`, `7d` or `2w`, in milliseconds.
 pub fn duration(input: &str) -> Result<u64, String> {
     let error = || format!("expected a duration such as 90m, 12h, 7d or 2w, not \"{input}\"");
     let split = input.len().checked_sub(1).ok_or_else(error)?;
@@ -179,8 +170,6 @@ fn midnight(date: NaiveDate) -> Option<DateTime<Utc>> {
     local(date.and_time(NaiveTime::MIN))
 }
 
-/// A local wall-clock time in UTC. A time repeated by a DST change resolves
-/// to its first occurrence; one skipped by it does not exist.
 fn local(naive: NaiveDateTime) -> Option<DateTime<Utc>> {
     match Local.from_local_datetime(&naive) {
         LocalResult::Single(time) | LocalResult::Ambiguous(time, _) => {

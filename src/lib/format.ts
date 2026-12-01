@@ -1,6 +1,5 @@
 const HOUR_MS = 3_600_000;
 
-/** `5h 02m`, `33m`, `<1m` for a few seconds, or `0m` for none. */
 export function formatDuration(ms: number): string {
   if (ms > 0 && ms < 30_000) return "<1m";
   const minutes = Math.round(Math.max(0, ms) / 60_000);
@@ -13,7 +12,6 @@ export function formatDuration(ms: number): string {
 export function formatHours(ms: number, empty = "–"): string {
   if (ms <= 0) return empty;
   const hours = ms / HOUR_MS;
-  // A few minutes would round to "0.0h", which reads as nothing tracked.
   if (hours < 0.05) return "<0.1h";
   return `${hours >= 10 ? hours.toFixed(0) : hours.toFixed(1)}h`;
 }
@@ -37,7 +35,6 @@ export function formatMoney(amount: number, currency = "USD"): string {
   }
 }
 
-/** `12 min ago`, `Yesterday`, `Sep 21`, for "Last activity". */
 export function formatRelative(epochMs: number, now: number): string {
   const minutes = Math.floor((now - epochMs) / 60_000);
   if (minutes < 1) return "Just now";

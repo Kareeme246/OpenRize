@@ -46,10 +46,6 @@ interface FieldModel {
 
 const KEYED_OPTIONS = 3;
 const ROW_OPTIONS = 4;
-/**
- * Hides an action button's inline shortcut when the row is too narrow; the
- * tooltip still carries it.
- */
 const INLINE_SHORTCUT: Record<Platform, string> = {
   macos: "@max-[16rem]:hidden",
   windows: "@max-[20.5rem]:hidden",
@@ -82,9 +78,7 @@ function eventLabel(event: EntryEvent): string {
         typeof payload.action === "string"
       )
         action = payload.action.toLowerCase();
-    } catch {
-      // A malformed payload still reads as an undo.
-    }
+    } catch {}
     return `${event.kind === "undone" ? "Undid" : "Redid"} ${action}`;
   }
   return EVENT_LABELS[event.kind] ?? event.kind;
@@ -112,10 +106,6 @@ export interface EntryReviewPanelProps {
   onMergePrev?: () => void;
   onMergeNext?: () => void;
   mergeBlocked?: { prev?: string; next?: string };
-  /**
-   * Untracked time between the open entry and each non-touching merge
-   * neighbour; merging claims it.
-   */
   mergeGap?: { prev?: number; next?: number };
   onDelete: () => void;
   onRetry: () => void;
@@ -231,8 +221,6 @@ export function EntryReviewPanel({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(entry.description);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
-  // Set once an edit is saved or cancelled, so the blur that follows the
-  // editor closing does not save a second time (or save a cancelled draft).
   const editFinished = useRef(false);
 
   const models = useMemo<FieldModel[]>(() => {
@@ -322,7 +310,6 @@ export function EntryReviewPanel({
     return projects.find((p) => p.id === valueId)?.name ?? "Unknown";
   };
 
-  // The live entry's stored end trails the clock until the next rebuild.
   const endedAt = entryEnd(entry, now);
   const commitTimes = (startedAt: number, endedAt: number): boolean => {
     if (endedAt <= startedAt) return false;
@@ -427,7 +414,6 @@ export function EntryReviewPanel({
                 rows={2}
               />
               <div className="flex justify-end gap-1.5">
-                {/* Keep focus while clicking so blur cannot preempt the explicit action. */}
                 <button
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
@@ -1062,7 +1048,6 @@ function Meter({ confidence }: { confidence: number }) {
   const level = band(confidence);
   const filled = Math.round(confidence * METER_SEGMENTS);
   return (
-    // Decorative: the percentage and band label beside it carry the value.
     <span className="flex gap-0.5" aria-hidden="true">
       {Array.from({ length: METER_SEGMENTS }, (_, index) => index).map(
         (index) => (

@@ -6,9 +6,6 @@ import FoundationModels
 
 let noProjectLabel = "No project"
 
-/// T2: Apple's on-device Foundation Model with guided generation. A
-/// `DynamicGenerationSchema` restricts `category` and `project` to the live
-/// lists Rust sends, so the model cannot name something that doesn't exist.
 enum Language {
     static func availability() -> String {
         #if canImport(FoundationModels)
@@ -42,8 +39,6 @@ enum Language {
     }
 }
 
-/// Distinct display names for a choice list. Two categories can share a name
-/// (one archived and recreated, say); the schema needs unique strings.
 func uniqueNames(_ choices: [Choice]) -> [(name: String, id: String)] {
     var seen: [String: Int] = [:]
     return choices.map { choice in
@@ -81,8 +76,6 @@ struct FoundationClassifier {
         var description: String?
 
         for _ in 0..<samples {
-            // A fresh session per sample: each call is independent, and the
-            // transcript never grows past one exchange.
             let session = LanguageModelSession(instructions: instructions())
             let options: GenerationOptions
             if let temperature = params.temperature {

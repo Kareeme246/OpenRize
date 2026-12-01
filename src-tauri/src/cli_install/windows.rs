@@ -1,12 +1,6 @@
-//! Windows: the installer puts rize's folder on the user PATH once (its NSIS
-//! POSTINSTALL hook runs `rize install-path`). This checks that entry again at
-//! every launch, so one that was removed comes back, as the macOS link does.
-
 use std::path::Path;
 
 pub fn install_bundled_cli() {
-    // Dev and drive builds must never write the developer's real PATH: skip
-    // debug builds and release builds run from a Cargo `target` folder.
     if cfg!(debug_assertions) {
         return;
     }
@@ -16,8 +10,6 @@ pub fn install_bundled_cli() {
     if !is_installed(&exe) || !exe.with_file_name("rize.exe").is_file() {
         return;
     }
-    // The registry work and the settings broadcast can wait on other programs,
-    // so they run beside startup rather than in it.
     let spawned = std::thread::Builder::new()
         .name("rize-path".into())
         .spawn(move || {

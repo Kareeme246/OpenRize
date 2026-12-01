@@ -22,7 +22,6 @@ export function useOnboarding(accessibility: AccessibilityState | null): {
       );
   }, []);
   useEffect(readNeeded, [readNeeded]);
-  // A developer re-run brings the screen back at once, even if it was shown before.
   useTauriEvent(api.ONBOARDING_CHANGED, () => {
     readNeeded();
     setShown(false);

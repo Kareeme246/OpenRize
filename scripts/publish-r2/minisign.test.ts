@@ -34,7 +34,6 @@ function keyPair(keyId = KEY_ID) {
   };
 }
 
-/** Writes what `tauri signer sign` writes: a base64-wrapped, prehashed minisign signature. */
 function signFile(
   key: { privateKey: KeyObject; keyId: Buffer },
   bytes: Uint8Array,

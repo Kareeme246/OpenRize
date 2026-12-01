@@ -1,7 +1,3 @@
-//! Every model the engine can call sits behind one `Provider` (Apple's sidecar, or our own
-//! `llama-server` on loopback; see `docs/design/local-models.md`). One LLM is active at a
-//! time; the kNN embedder is held separately so switching LLMs never touches stored vectors.
-
 use openrize_core::ai::arbiter::Votes;
 use openrize_core::ai::prompt::{LlmRequest, PROMPT_VERSION};
 
@@ -15,12 +11,10 @@ pub enum ProviderKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderId {
     pub kind: ProviderKind,
-    /// Apple: `<os>:<llm availability>`, as `model_version` has always carried. Local: the model.
     pub model: String,
 }
 
 impl ProviderId {
-    /// Apple keeps the `fm:` form so `metrics.rs` groups old and new suggestions together.
     pub fn tag(&self) -> String {
         match self.kind {
             ProviderKind::Apple => format!("fm:{}", self.model),
@@ -50,7 +44,6 @@ impl Availability {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmbedModel {
     pub dimension: usize,
-    /// Stored in `entry_embeddings.model`; kNN only compares vectors that share it.
     pub model: String,
 }
 
@@ -62,8 +55,6 @@ pub struct Capabilities {
     pub egress: Egress,
 }
 
-/// Votes over `samples` generations, counted as the Swift sidecar does (an unknown category
-/// is no vote, an unknown project is "No project").
 #[derive(Debug, Clone)]
 pub struct Classified {
     pub category: Votes,
@@ -73,13 +64,11 @@ pub struct Classified {
     pub latency_ms: u64,
 }
 
-/// A failed call makes the job fall back to T0 + T1 and the existing job backoff applies.
 pub trait Provider: Send {
     fn id(&self) -> ProviderId;
 
     fn capabilities(&mut self) -> Result<Capabilities, String>;
 
-    /// `temperature` `None` is greedy decoding; the disagreement re-ask passes `Some(0.9)`.
     fn classify(
         &mut self,
         request: &LlmRequest,
@@ -89,8 +78,6 @@ pub trait Provider: Send {
 
     fn embed(&mut self, texts: &[String]) -> Result<Vec<Option<Vec<f32>>>, String>;
 
-    /// Brings the backing process up ahead of a request so the caller can show it loading.
-    /// Providers that start on their first call have nothing to do.
     fn start(&mut self) -> Result<(), String> {
         Ok(())
     }

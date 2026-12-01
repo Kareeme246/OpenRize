@@ -1,7 +1,3 @@
-//! The trust flag can read true while calls still fail, so each poll pairs it with a real probe
-//! and [`Tracker`] folds readings into one state. Only a grant seen this run, then a failing
-//! probe, asks for a relaunch.
-
 // The readings are only produced on macOS; other platforms compile the types.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
@@ -13,11 +9,8 @@ use tauri::{AppHandle, Emitter, Manager};
 
 pub const POLL: Duration = Duration::from_secs(2);
 
-/// Consecutive failing readings, with the flag set, before the failure is believed: a few
-/// seconds, enough for a grant macOS is still applying or a busy moment in the service.
 pub const SETTLE_READINGS: u32 = 3;
 
-/// `kAXErrorNoValue`: the service answered, there was just nothing focused.
 const AX_ERROR_NO_VALUE: i32 = -25212;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,7 +20,6 @@ pub enum Probe {
 }
 
 impl Probe {
-    /// "No value" is a working service with nothing focused at that moment.
     pub fn from_ax_error(code: i32) -> Self {
         match code {
             0 | AX_ERROR_NO_VALUE => Probe::Works,
@@ -49,19 +41,13 @@ pub enum AccessibilityState {
     NotGranted,
     Checking,
     Working,
-    /// Allowed, but the probe keeps failing, in a process that started that
-    /// way. Relaunching has not been tried, so it does not help to ask again.
     NotWorking,
-    /// Allowed while this process was running, and the probe still fails: only
-    /// a relaunch gets the access.
     RelaunchRequired,
 }
 
 #[derive(Debug)]
 pub struct Tracker {
     state: AccessibilityState,
-    /// The flag has been off at some reading in this run, so any later grant
-    /// is one this process watched happen.
     untrusted_this_run: bool,
     failing: u32,
 }
@@ -93,7 +79,6 @@ impl Tracker {
             Reading::Trusted(Probe::Fails(_)) => {
                 self.failing = self.failing.saturating_add(1);
                 if self.failing < SETTLE_READINGS {
-                    // One bad moment does not undo access that was working.
                     match self.state {
                         AccessibilityState::Working => AccessibilityState::Working,
                         _ => AccessibilityState::Checking,
@@ -112,9 +97,6 @@ impl Tracker {
     }
 }
 
-/// The tracker plus a developer's simulated readings (dev builds only, see
-/// dev_tools.rs), which win while set. Plain data, so the rules for combining
-/// the two are tested without a Mac or an app handle.
 #[derive(Debug)]
 pub struct Observed {
     tracker: Tracker,
@@ -135,9 +117,6 @@ impl Observed {
         self.accessibility.unwrap_or_else(|| self.tracker.state())
     }
 
-    /// Feeds one real reading. The tracker always takes it, so the relaunch
-    /// logic keeps its history, but only a change to the effective state is
-    /// reported.
     pub fn observe(&mut self, reading: Reading) -> Option<AccessibilityState> {
         let before = self.state();
         self.tracker.observe(reading);
@@ -224,9 +203,6 @@ impl Monitor {
         announce(app, state);
     }
 
-    /// Sets the simulated Automation answer (dev builds only). Automation has no
-    /// window to bring forward, so this only tells open views to read the
-    /// permissions again, which is where the answer shows.
     pub fn simulate_automation(&self, app: &AppHandle, granted: Option<bool>) {
         if let Ok(mut observed) = self.observed.lock() {
             observed.set_automation(granted);
@@ -238,8 +214,6 @@ impl Monitor {
 fn announce(app: &AppHandle, state: AccessibilityState) {
     let _ = app.emit(crate::EVENT_PERMISSIONS_CHANGED, state);
     if state == AccessibilityState::RelaunchRequired {
-        // The relaunch prompt is in the main window; a grant made with that
-        // window closed must bring it forward.
         crate::tray::show_main_window(app);
     }
 }
@@ -328,8 +302,6 @@ mod tests {
 
     #[test]
     fn a_relaunch_does_not_loop() {
-        // The relaunched process starts with the flag set. Whatever the probe
-        // says, it never saw an ungranted reading, so it never asks again.
         let readings = vec![BROKEN; 50];
         let states = run(&readings);
         assert_eq!(states[0], Checking);
@@ -357,8 +329,6 @@ mod tests {
 
     #[test]
     fn removing_and_re_adding_the_entry_asks_for_a_relaunch() {
-        // Trusted at launch with a failing probe, then the user removes the
-        // entry and adds it again: a grant this process watched happen.
         let states = run(&[
             BROKEN,
             BROKEN,

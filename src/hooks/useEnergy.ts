@@ -12,7 +12,6 @@ export interface EnergyApi {
   adopt: (summary: EnergySummary) => void;
 }
 
-/** Refetches on interval or `energy-changed`; never asks Rust when `enabled` is false. */
 export function useEnergy(days = 7, enabled = true): EnergyApi {
   const [summary, setSummary] = useState<EnergySummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,8 +47,6 @@ export function useEnergy(days = 7, enabled = true): EnergyApi {
 
   useTauriEvent<EnergySummary>(api.ENERGY_CHANGED, (next) => {
     if (!enabled) return;
-    // If emitted summary matches the requested days window, adopt directly;
-    // otherwise refetch for the selected days.
     if (next.windowDays === days) {
       setSummary(next);
       setError(null);

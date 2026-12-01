@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Launches an isolated OpenRize, drives its WebView2 over CDP, then tears down.
-// Windows counterpart of scripts/app-drive.sh; screenshots are webview-only.
-// Workflow: .agents/skills/drive-app-windows/SKILL.md
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomInt } from "node:crypto";
 import {
@@ -29,11 +26,8 @@ const TAURI_JS = join(REPO_ROOT, "node_modules", "@tauri-apps", "cli", "tauri.js
 const VITE_JS = join(REPO_ROOT, "node_modules", "vite", "bin", "vite.js");
 const APP_EXE = join(REPO_ROOT, "src-tauri", "target", "debug", "openrize.exe");
 
-// A cold `cargo build` of the dependency tree takes minutes.
 const STARTUP_TIMEOUT = Number(process.env.OPENRIZE_DRIVE_TIMEOUT ?? 900);
 
-// Everything this tool deletes matches this; the real app's identifier does
-// not.
 const IDENTIFIER_PREFIX = "com.offlinestudios.openrize.drive";
 const IDENTIFIER_RE = /^com\.offlinestudios\.openrize\.drive\d+$/;
 
@@ -124,7 +118,6 @@ function pidAlive(pid) {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    // EPERM means it exists but is not ours; ESRCH means it is gone.
     return error.code === "EPERM";
   }
 }
@@ -134,8 +127,6 @@ function allSessionIds() {
   return readdirSync(SESSION_ROOT).filter((name) => /^d\d+$/.test(name));
 }
 
-// An app restart replaces the app with a process lacking our identifier/ports;
-// the binary path still identifies it.
 function appProcesses() {
   const path = APP_EXE.replace(/'/g, "''");
   const out = powershell(
@@ -147,9 +138,6 @@ function appProcesses() {
   return Array.isArray(parsed) ? parsed : [parsed];
 }
 
-// Alive while `tauri dev` runs, or, after an app restart ends it, while the
-// restarted app does (its Vite server outlives `tauri dev`). The session
-// follows the app to its new pid.
 function sessionAlive(meta) {
   if (pidAlive(meta.pid)) return true;
   if (!meta.vitePid || !pidAlive(meta.vitePid)) return false;
@@ -187,7 +175,6 @@ function portFree(port) {
     new Promise((done) => {
       const server = createServer();
       server.once("error", (error) =>
-        // No IPv6 on this machine is fine; anything else (in use, excluded) is not.
         done(error.code === "EADDRNOTAVAIL" || error.code === "EAFNOSUPPORT"),
       );
       server.listen(port, host, () => server.close(() => done(true)));
@@ -238,8 +225,6 @@ function taskkillTree(pid) {
   spawnSync("taskkill", ["/T", "/F", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
 }
 
-// Processes mentioning this session's identifier or debugging port (WebView2,
-// vite); finds orphans after the tree kill.
 function sessionProcesses(meta) {
   const needles = [meta.identifier, `remote-debugging-port=${meta.cdpPort}`, `--port ${meta.port} --strictPort`];
   const conditions = needles.map((needle) => `$_.CommandLine -like '*${needle}*'`).join(" -or ");
@@ -256,8 +241,6 @@ function removeDir(path) {
   rmSync(path, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
-// Roaming is only swept so sessions from before the move to Local AppData still
-// clean up.
 function identifierDirs(identifier) {
   if (!IDENTIFIER_RE.test(identifier)) die(`refusing to touch data for identifier ${identifier}`);
   const dirs = [];
@@ -335,7 +318,6 @@ class Cdp {
     return result.value;
   }
 
-  /** Close and wait for the socket to finish closing (exiting mid-close trips a libuv assertion on Windows). */
   close() {
     return new Promise((done) => {
       const timer = setTimeout(done, 1000);
@@ -393,8 +375,6 @@ async function withPage(options, action) {
   const target = await pickTarget(meta, options);
   const cdp = await Cdp.connect(target.webSocketDebuggerUrl);
   try {
-    // The window is rarely focused while an agent works; without this Chromium
-    // treats the page as backgrounded and withholds focus-dependent behaviour.
     await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
     return await action(cdp, meta);
   } finally {
@@ -429,7 +409,6 @@ const NOISE = new Set(["generic", "none", "presentation", "inlinetextbox", "line
 
 async function axNodes(cdp) {
   await cdp.send("Accessibility.enable");
-  // Chromium builds the tree lazily after enable; the first read can be a stub.
   let nodes = [];
   for (let attempt = 0; attempt < 10; attempt++) {
     ({ nodes } = await cdp.send("Accessibility.getFullAXTree"));
@@ -632,7 +611,6 @@ function parseKeySpec(spec) {
     description.text = description.key;
   }
   if (!description) die(`unknown key "${rest}" in "${spec}"`);
-  // A shortcut (ctrl/alt/meta held) types no character, so drop the text.
   const text = modifiers & 7 ? undefined : description.text;
   return { ...description, text, modifiers };
 }
@@ -649,9 +627,6 @@ async function startSession() {
   if (!existsSync(TAURI_JS)) die("dependencies are not installed - run 'pnpm install' first");
   mkdirSync(SESSION_ROOT, { recursive: true });
 
-  // Windows cannot overwrite a running .exe and each session embeds its own
-  // identifier in the binary, so one live session per checkout; separate
-  // worktrees have their own target dirs.
   const running = liveSessions();
   if (running.length > 0) {
     die(`session ${running[0].id} is still running from this checkout and holds src-tauri/target/debug/openrize.exe; stop it first (or use another worktree)`);
@@ -666,9 +641,6 @@ async function startSession() {
   mkdirSync(join(dir, "config"), { recursive: true });
   mkdirSync(join(dir, "shots"), { recursive: true });
 
-  // Both needed: the identifier scopes app_local_data_dir and the WebView2
-  // profile; XDG_CONFIG_HOME scopes settings.json. Vite runs here, not as
-  // beforeDevCommand: `tauri dev` restarts the app and would kill the server.
   const overrides = JSON.stringify({
     identifier,
     build: {
@@ -682,8 +654,6 @@ async function startSession() {
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpPort}`,
     PATH: pathWithCargo(),
   };
-  // The tauri CLI is run through node directly: `pnpm tauri` goes via bash and
-  // .cmd shims, and a JSON argument does not survive cmd.exe quoting.
   const logPath = join(dir, "dev.log");
   const log = openSync(logPath, "w");
   console.error(`==> starting isolated instance ${id} on port ${port} (webview debug port ${cdpPort})`);
@@ -729,8 +699,6 @@ async function startSession() {
     stopSession(meta);
     throw error;
   }
-  // The app's own pid is the parent of the WebView2 browser process that owns
-  // our debugging port. Recorded so stop can still reach it if the tree breaks.
   const browser = sessionProcesses(meta).find(
     (proc) => String(proc.CommandLine).includes(`remote-debugging-port=${cdpPort}`) && !String(proc.CommandLine).includes("--type="),
   );
@@ -766,12 +734,8 @@ function stopSession(meta) {
   taskkillTree(meta.pid);
   if (meta.appPid && pidAlive(meta.appPid)) taskkillTree(meta.appPid);
   if (meta.vitePid && pidAlive(meta.vitePid)) taskkillTree(meta.vitePid);
-  // A restarted app runs this checkout's binary with no identifier/port on its
-  // command line; unless another live session owns it, it is this session's.
   const others = liveSessions().filter((other) => other.id !== meta.id);
   if (others.length === 0) for (const app of appProcesses()) taskkillTree(app.ProcessId);
-  // Orphans whose parents died first are out of /T's reach: find them by
-  // command line.
   for (let sweep = 0; meta.identifier && sweep < 3; sweep++) {
     const leftovers = sessionProcesses(meta).filter((proc) => proc.ProcessId !== process.pid);
     if (leftovers.length === 0) break;
@@ -846,8 +810,6 @@ async function cmdFill(options, [name, text]) {
     const node = pickMatch(nodes, name, options.role ? options : { ...options, roles: TEXT_FIELDS });
     if (propOf(node, "disabled")) die(`${describe(node)} is disabled`);
     await mouseClick(cdp, await locate(cdp, node));
-    // Clicking focuses the field exactly as a user would. Writing .value would
-    // bypass React's onChange, so select the old text and type over it instead.
     if (!options.append) {
       await cdp.evaluate(
         `(() => { const el = document.activeElement; if (el && typeof el.select === "function") el.select(); else document.execCommand("selectAll"); })()`,
@@ -879,7 +841,6 @@ async function cmdWait(options, [needle, seconds]) {
     const deadline = Date.now() + limit * 1000;
     do {
       const visible = String(await cdp.evaluate("document.body.innerText")).toLowerCase();
-      // Accessible names (aria-labels) never appear in innerText, so check them too.
       const names = (await axNodes(cdp)).map((node) => `${nameOf(node)}\n${valueOf(node)}`).join("\n").toLowerCase();
       if (visible.includes(wanted) || names.includes(wanted)) {
         console.log(`found: ${needle}`);
@@ -916,7 +877,6 @@ function cmdLogs(options, [count]) {
 
 async function cmdConsole(options, [seconds]) {
   await withPage(options, async (cdp) => {
-    // Enabling the domains replays what the page logged before we connected.
     cdp.on((message) => {
       if (message.method === "Runtime.consoleAPICalled") {
         const { type, args } = message.params;
@@ -942,8 +902,6 @@ async function cmdEval(options, [expression]) {
   });
 }
 
-// Dry run of stop. `refused` means the session's meta looks corrupted, so
-// nothing is deleted.
 function planStop(id, meta) {
   const dir = sessionDir(id);
   const pgid = Number.isInteger(meta.pid) && meta.pid > 0 ? meta.pid : null;
@@ -992,8 +950,6 @@ async function cmdStop(options) {
     ids = [options.session ?? process.env.OPENRIZE_SESSION ?? meta.id];
   }
   const plans = ids.map((id) => planStop(id, readMeta(id) ?? {}));
-  // Refuse before touching anything, so a corrupted session never leaves a
-  // half-stopped batch behind. A dry run reports the refusal instead.
   if (!dry) {
     const refused = plans.find((plan) => plan.refused);
     if (refused) die(refused.refused);
@@ -1091,7 +1047,6 @@ function cmdRize(options, args, rizeArgs) {
   const result = spawnSync(
     cargo,
     ["run", "--quiet", "--manifest-path", join(REPO_ROOT, "src-tauri", "Cargo.toml"), "-p", "openrize-cli", "--bin", "rize", "--", "--data-dir", meta.appData, ...rizeArgs],
-    // RIZE_APP names a path that does not exist, so `rize app start` can never launch a second app.
     { stdio: "inherit", env: { ...process.env, PATH: pathWithCargo(), RIZE_APP: join(sessionDir(meta.id), "no-app-launch") } },
   );
   if (result.error) die(`could not run cargo: ${result.error.message}`);
@@ -1135,7 +1090,6 @@ const OPTIONS = {
 
 async function main() {
   const argv = process.argv.slice(2);
-  // For `rize`, everything after the first `--` is rize's and must not be parsed here.
   const dashes = argv.indexOf("--");
   let parsed = parseArgs({ args: argv, allowPositionals: true, options: OPTIONS });
   let rizeArgs;

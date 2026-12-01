@@ -1,5 +1,3 @@
-//! Pulse placement on platforms without a taskbar flyout convention: the menu-bar placement.
-
 use tauri::{AppHandle, Rect, WebviewWindow};
 
 use super::placement;

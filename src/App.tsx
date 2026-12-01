@@ -42,13 +42,8 @@ import { Timesheets } from "./pages/Timesheets";
 
 const SIDEBAR_COLLAPSED_KEY = "openrize.sidebarCollapsed";
 
-/** Below this window width the sidebar starts collapsed to leave the page room. */
 const AUTO_COLLAPSE_QUERY = "(max-width: 959px)";
 
-/**
- * Sidebar width is a per-viewer convenience in localStorage; `undefined` means
- * never chosen, so window width decides.
- */
 function readSidebarChoice(): boolean | undefined {
   try {
     const raw = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
@@ -64,8 +59,6 @@ interface NavState {
 }
 
 export default function App() {
-  // One reading of Accessibility feeds both the first-run screen and the
-  // relaunch screen, so they cannot disagree about who owns a restart.
   const accessibility = useAccessibilityState();
   const onboarding = useOnboarding(accessibility);
   const [nav, setNav] = useState<NavState>({
@@ -92,11 +85,7 @@ export default function App() {
   const [trackingActive, setTrackingActive] = useState(true);
   const [currentApp, setCurrentApp] = useState<string | undefined>(undefined);
   const [pendingCount, setPendingCount] = useState(0);
-  // Bumped to remount the Calendar, so a review request always starts fresh
-  // on today, even when that exact route is already showing.
   const [calendarMount, setCalendarMount] = useState(0);
-  // Bumped by the sidebar's "Update available", so Settings scrolls to its
-  // Updates section even when Settings is already open.
   const [revealUpdates, setRevealUpdates] = useState(0);
   const [sidebarChoice, setSidebarChoice] = useState(readSidebarChoice);
   const narrowWindow = useMediaQuery(AUTO_COLLAPSE_QUERY);
@@ -109,9 +98,7 @@ export default function App() {
     setSidebarChoice(next);
     try {
       window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
-    } catch {
-      // Storage can be unavailable; the choice still holds for this session.
-    }
+    } catch {}
   }, [sidebarCollapsed]);
 
   const navigate = useCallback((next: Route): void => {
@@ -132,7 +119,6 @@ export default function App() {
     });
   }, []);
 
-  /** Updates the current route in place: filters and tabs, not new pages. */
   const replace = useCallback((next: Route): void => {
     setNav((previous) => {
       const entries = [...previous.entries];
@@ -167,8 +153,6 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [navigate]);
 
-  // Leave native text undo alone. Entry history belongs to the app, so it
-  // remains available after navigating away from the page that made it.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const key = event.key.toLowerCase();

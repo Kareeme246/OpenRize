@@ -99,13 +99,9 @@ export function InvoiceEditor({
   const [editingProfile, setEditingProfile] = useState(false);
   const [pane, setPane] = useState<"edit" | "preview">("edit");
 
-  // Load once; props are read at mount, so the route moving to this draft's id
-  // after its first save must not reset the user's edits.
   const initial = useRef({ invoiceId, compose });
   const started = useRef(false);
   const wantedClient = initial.current.compose?.clientId;
-  // A client named by the route must be in the catalog before the draft can be
-  // pre-filled.
   const clientReady =
     wantedClient === undefined ||
     catalog.clientById.has(wantedClient) ||
@@ -325,8 +321,6 @@ export function InvoiceEditor({
     setConfirm("finalize");
   };
 
-  // A brand-new draft that still shows the old settings picks up the edited
-  // ones; a stored draft keeps the From it was saved with.
   const profileSaved = (next: InvoiceProfile): void => {
     setForm((previous) =>
       previous &&

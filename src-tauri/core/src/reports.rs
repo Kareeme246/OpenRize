@@ -1,7 +1,3 @@
-//! Filtered entry queries and SQL aggregations behind My Timesheet, Time Entries, Calendar Month
-//! and Projects. Totals are computed in SQL so a year of entries never crosses IPC. Callers pass
-//! bucket boundaries as epoch ms, so DST days come out 23 or 25 hours without Rust guessing a zone.
-
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,9 +12,6 @@ pub use crate::{EntryFilter, MAX_QUERY_ROWS};
 
 pub const MAX_BUCKETS: usize = 400;
 
-/// A segment's share of its entry, clamped to the entry's bounds so app
-/// totals add up to the same time as every other grouping (the open segment
-/// ends with its entry).
 const SEGMENT_MS: &str = "MAX(0, MIN(COALESCE(s.ended_at, te.ended_at), te.ended_at) - MAX(s.started_at, te.started_at))";
 
 pub fn query_entries(
@@ -109,8 +102,6 @@ impl GroupBy {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RollupCell {
-    /// The group's id (or app/status name); `None` is "No project",
-    /// "Uncategorized", "No client", or the single group of `none`.
     pub key: Option<String>,
     pub bucket: u32,
     pub ms: u64,
@@ -120,9 +111,6 @@ pub struct RollupCell {
     pub billable_ms: u64,
 }
 
-/// `boundaries` holds n + 1 ascending epoch-ms values for n buckets; an entry lands in the
-/// bucket its start falls in. Grouping by app sums segment time instead, so one entry can
-/// contribute to several apps.
 pub fn rollup(
     conn: &Connection,
     filter: &EntryFilter,
@@ -229,8 +217,6 @@ impl ExportFormat {
     }
 }
 
-/// One exported row. Window titles and URLs are never included: an export
-/// leaves the machine, and titles are the private part of the capture.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ExportRow {
@@ -300,8 +286,6 @@ fn export_rows(conn: &Connection, filter: &EntryFilter) -> Result<Vec<ExportRow>
     rows.collect::<rusqlite::Result<_>>().map_err(err)
 }
 
-/// Quotes a CSV field when it needs it, and defuses spreadsheet formulas: a
-/// description starting with `=` would otherwise run when the file opens.
 fn csv_field(value: &str) -> String {
     let guarded = if value.starts_with(['=', '+', '-', '@', '\t', '\r']) {
         format!("'{value}")
@@ -344,8 +328,6 @@ fn render(rows: &[ExportRow], format: ExportFormat) -> Result<String, String> {
     }
 }
 
-/// `openrize-entries-2026-09-21-to-2026-09-27.csv`, with ` (2)` and so on
-/// rather than overwriting an earlier export.
 fn export_path(dir: &Path, filter: &EntryFilter, format: ExportFormat) -> PathBuf {
     let first = local(filter.start_ms).format("%Y-%m-%d").to_string();
     let last = local(filter.end_ms.saturating_sub(1))
@@ -462,8 +444,6 @@ mod tests {
         }
     }
 
-    /// Two days: day 0 has coding (OpenRize, approved, billable) and a
-    /// pending Slack block; day 1 has an uncategorized browsing block.
     fn seeded() -> (ActivityStore, String, String) {
         let store = store();
         let conn = store.conn();
@@ -570,7 +550,6 @@ mod tests {
                 .ms
         };
         assert_eq!(ms("Zed"), 20 * MIN);
-        // Websites are keyed by domain, not by the browser.
         assert_eq!(ms("docs.rs"), 10 * MIN);
         assert_eq!(ms("Slack"), 15 * MIN);
     }
@@ -698,13 +677,11 @@ mod tests {
             .map(|e| e.id)
             .collect()
         };
-        // "where did I work on invoices.rs?": only a window title says so.
         assert_eq!(search("invoices.rs"), vec!["e1"]);
         assert_eq!(search("rize"), vec!["e1"]);
         assert_eq!(search("slack"), vec!["e2"]);
         assert_eq!(search("tray serde"), vec!["e1"]);
         assert!(search("tray youtube").is_empty());
-        // Short terms still work, through a scan.
         assert_eq!(search("rs"), vec!["e1"]);
         assert_eq!(search("100%").len(), 0);
     }

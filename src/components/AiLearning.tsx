@@ -525,8 +525,6 @@ export function PersonalModels({
 }) {
   const busy = status?.retrain === "queued" || status?.retrain === "running";
   const { newLabels, retrainAfter } = metrics.models;
-  // `runtime` is the Apple sidecar only while Apple's model is active; retraining always uses it,
-  // so an embedder that now lives in the bundled runtime does not make training possible.
   const unavailable =
     status !== null &&
     (!HAS_APPLE_INTELLIGENCE ||

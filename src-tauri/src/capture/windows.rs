@@ -1,6 +1,3 @@
-//! Windows capture: the foreground window through Win32 and a browser's URL via UI Automation.
-//! Sampling runs on the sampler thread; UIA on its own worker; power on its own loop.
-
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::Path;
@@ -35,12 +32,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use super::{domain_of, WindowSample};
 
-/// Keeps Windows 11 from putting the tray-only process into EcoQoS (slow threads, coalesced timers).
 pub struct AppNapAssertion;
 
 impl AppNapAssertion {
     pub fn begin(_reason: &str) -> Self {
-        // Opting out is best effort: Windows before 10 1709 lacks the call.
         if let Err(error) = set_execution_speed_throttling(Some(false)) {
             eprintln!("could not opt out of power throttling: {error}");
         }
@@ -80,25 +75,16 @@ fn set_execution_speed_throttling(forced: Option<bool>) -> windows::core::Result
     }
 }
 
-/// The session's display is off, as last told by the power loop. Modern
-/// Standby laptops turn the display off on lid close without ever sending
-/// PBT_APMSUSPEND, so this is the only sign nobody is looking.
 static DISPLAY_OFF: AtomicBool = AtomicBool::new(false);
 static SESSION_LOCKED: AtomicBool = AtomicBool::new(false);
-/// Lock notifications arrive, so `SESSION_LOCKED` is authoritative over the polled flag.
 static SESSION_EVENTS_LIVE: AtomicBool = AtomicBool::new(false);
 
-/// Input this recent proves the display is on, whatever the last display
-/// notification said: a keypress or mouse move is what turns it back on.
 const DISPLAY_OFF_STALE_MS: u64 = 2_000;
 
-/// MONITOR_DISPLAY_STATE of GUID_SESSION_DISPLAY_STATUS: 0 off, 1 on, 2
-/// dimmed. A dimmed display is still being looked at.
 fn display_is_off(state: u32) -> bool {
     state == 0
 }
 
-/// Logon counts as an unlock so a state left over from a previous session cannot stick.
 fn locked_after(code: u32) -> Option<bool> {
     use windows::Win32::UI::WindowsAndMessaging::{
         WTS_SESSION_LOCK, WTS_SESSION_LOGON, WTS_SESSION_UNLOCK,
@@ -111,8 +97,6 @@ fn locked_after(code: u32) -> Option<bool> {
     }
 }
 
-/// Message-only windows get no broadcasts implicitly: register this HWND for suspend/resume
-/// and for the display and lock state that decide `user_is_away`.
 pub fn register_sleep_listeners(app: tauri::AppHandle) {
     std::thread::spawn(move || {
         if let Err(error) = power_message_loop(app) {
@@ -181,8 +165,6 @@ fn power_message_loop(app: tauri::AppHandle) -> windows::core::Result<()> {
         let result = (|| {
             let registration =
                 RegisterSuspendResumeNotification(HANDLE(window.0), DEVICE_NOTIFY_WINDOW_HANDLE)?;
-            // The rest is best effort: without it `user_is_away` falls back to
-            // polling the session, which cannot see a display that is off.
             let display = RegisterPowerSettingNotification(
                 HANDLE(window.0),
                 &GUID_SESSION_DISPLAY_STATUS,
@@ -272,7 +254,6 @@ unsafe extern "system" fn power_window_proc(
     }
 }
 
-/// Hosts packaged (UWP) app windows; the app itself is a child window of another process.
 const FRAME_HOST: &str = "applicationframehost.exe";
 
 const BROWSERS: [&str; 10] = [
@@ -292,12 +273,9 @@ thread_local! {
     static APP_NAMES: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
 }
 
-/// Display sleep is not a `PowerEvent`: it ends the segment through this, while the break
-/// engine only hears of real suspends.
 pub fn user_is_away() -> bool {
     if DISPLAY_OFF.load(Ordering::Relaxed) {
         if idle_ms() < DISPLAY_OFF_STALE_MS {
-            // Input turned the display back on and the notification was missed.
             DISPLAY_OFF.store(false, Ordering::Relaxed);
         } else {
             return true;
@@ -306,9 +284,6 @@ pub fn user_is_away() -> bool {
     SESSION_LOCKED.load(Ordering::Relaxed) || session_is_inactive()
 }
 
-/// Polls for switched out or disconnected and, while no lock notifications arrive, locked.
-/// SessionFlags is read for that fallback only: its LOCK/UNLOCK values are documented
-/// inconsistently between Windows versions.
 fn session_is_inactive() -> bool {
     let mut buffer = PWSTR::null();
     let mut bytes = 0u32;
@@ -360,13 +335,8 @@ pub fn idle_ms() -> u64 {
     }
 }
 
-/// A difference this close to a full wrap of the 32-bit tick count is input
-/// stamped just after the clock was read, not 49 days without any.
 const WRAPPED_IDLE_FLOOR: u64 = u32::MAX as u64 - 60_000;
 
-/// Idle time from two 32-bit tick counts. GetTickCount is coarse (~15 ms), so the last input can
-/// be stamped slightly ahead of the clock, wrapping to ~49.7 days and faking an Idle break. Such
-/// a difference, or one longer than uptime, reads as no idle time.
 fn idle_between(now_tick: u32, last_input_tick: u32, uptime_ms: u64) -> u64 {
     let idle = u64::from(now_tick.wrapping_sub(last_input_tick));
     if idle > uptime_ms || idle > WRAPPED_IDLE_FLOOR {
@@ -376,8 +346,6 @@ fn idle_between(now_tick: u32, last_input_tick: u32, uptime_ms: u64) -> u64 {
     }
 }
 
-/// Fullscreen counts on its own. Otherwise the system-wide display request (any background app
-/// can hold it) must be backed by an audio session in the foreground app or its descendants.
 fn keeps_display_awake(pid: u32) -> bool {
     watching(display_required, foreground_is_fullscreen, || {
         foreground_is_playing_or_recording(pid)
@@ -444,7 +412,6 @@ fn foreground_is_playing_or_recording(foreground_pid: u32) -> bool {
     let Some(devices) = audio_devices() else {
         return false;
     };
-    // Fetched only when a session is not found by pid or executable name.
     let mut parents: Option<Rc<ParentMap>> = None;
     let mut belongs = |pid: u32| {
         pid == foreground_pid
@@ -536,8 +503,6 @@ unsafe fn device_has_session(
     }
 }
 
-/// How long a process-parent map is reused: a snapshot of every process costs far more than
-/// the per-tick lookups; a process started within the window is found by the next map.
 const PARENTS_TTL: Duration = Duration::from_secs(5);
 
 type ParentMap = HashMap<u32, u32>;
@@ -570,8 +535,6 @@ fn process_parents() -> ParentMap {
     parents
 }
 
-/// Unlike `process_path` this needs no access to the process, so it also names SYSTEM,
-/// protected and elevated ones.
 fn process_exe_name(pid: u32) -> Option<String> {
     if let Some(name) = PROTECTED_NAMES.with(|last| {
         last.borrow()
@@ -709,7 +672,6 @@ mod presence_tests {
 
     #[test]
     fn a_session_belongs_to_the_app_it_descends_from() {
-        // Teams (10) > WebView2 browser (20) > WebView2 audio service (30).
         let parents = HashMap::from([(20, 10), (30, 20), (40, 1)]);
         assert!(descends_from(30, 10, &parents));
         assert!(descends_from(20, 10, &parents));
@@ -740,7 +702,6 @@ mod presence_tests {
         assert_eq!(locked_after(WTS_SESSION_LOCK), Some(true));
         assert_eq!(locked_after(WTS_SESSION_UNLOCK), Some(false));
         assert_eq!(locked_after(WTS_SESSION_LOGON), Some(false));
-        // WTS_CONSOLE_DISCONNECT: handled by the session-state poll.
         assert_eq!(locked_after(2), None);
     }
 }
@@ -756,8 +717,6 @@ pub fn read_active_window() -> Option<WindowSample> {
     let frame_pid = process_id(window)?;
     let mut process = identify(frame_pid)?;
     if process.executable == FRAME_HOST {
-        // Never the frame host itself, or every packaged app would merge into one "Application
-        // Frame Host". An unresolved frame reads as no sample, which the store takes as no change.
         process = identify(hosted_app_pid(window, frame_pid)?)?;
     }
     let Process {
@@ -766,7 +725,6 @@ pub fn read_active_window() -> Option<WindowSample> {
         executable,
     } = process;
     let identity = identity::identify(window, pid, &executable, &app);
-    // A web app's window has no address bar, and its name is the app's.
     let url = (BROWSERS.contains(&executable.as_str())
         && !identity::is_web_app(&executable, &identity))
     .then(|| address_bar::url_of_titled(window, &title))
@@ -777,8 +735,6 @@ pub fn read_active_window() -> Option<WindowSample> {
         private: address_bar::is_private_window(window, &executable, &title),
         app: identity.name,
         title,
-        // The executable name is the stable identity: the full path moves with updates of
-        // apps in versioned folders. Only a many-apps host is qualified (see `identity`).
         bundle_id: Some(identity.id),
         url,
         domain,
@@ -805,8 +761,6 @@ struct Process {
     executable: String,
 }
 
-/// When the path cannot be opened (SYSTEM, protected or elevated processes such as LogonUI)
-/// the name comes from a process snapshot, so the same app reads the same either way.
 fn identify(pid: u32) -> Option<Process> {
     if let Some(path) = process_path(pid) {
         return Some(Process {
@@ -858,8 +812,6 @@ fn process_path(pid: u32) -> Option<String> {
 
 const CORE_WINDOW: &str = "Windows.UI.Core.CoreWindow";
 
-/// Prefers the `CORE_WINDOW` child, else the first child not owned by the frame host.
-/// `None` while the app starts or is suspended.
 fn hosted_app_pid(frame: HWND, host_pid: u32) -> Option<u32> {
     struct Search {
         host_pid: u32,

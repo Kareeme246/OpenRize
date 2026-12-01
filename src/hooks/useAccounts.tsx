@@ -56,7 +56,6 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
       .accountsState()
       .then((loaded) => {
         setState(loaded);
-        // Cleared by this very read, so it is said once: never drop it.
         if (loaded.justAdopted) {
           const name =
             loaded.accounts.find((account) => account.id === loaded.current)
@@ -84,7 +83,6 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
       setSwitching({ name });
       try {
         await start();
-        // The app restarts on its own after the minimum time.
         window.clearTimeout(patience.current);
         patience.current = window.setTimeout(() => {
           setSwitching(null);

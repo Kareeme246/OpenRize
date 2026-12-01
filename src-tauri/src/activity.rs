@@ -83,7 +83,6 @@ pub(crate) fn read_idle_ms() -> u64 {
 
 pub fn spawn_sampler(app: AppHandle) {
     std::thread::spawn(move || {
-        // App Nap assertion: prevents throttling while capture runs in background
         let _app_nap =
             crate::capture::AppNapAssertion::begin("OpenRize background activity capture");
 
@@ -101,8 +100,6 @@ pub fn spawn_sampler(app: AppHandle) {
 
             let state = app.state::<crate::AppState>();
 
-            // Sleep / lid-close defense: if a gap of >10s occurred between 1s ticks,
-            // close active segment at last_sample_time + 1000 so sleep time is not counted.
             if last_sample_time > 0 && now.saturating_sub(last_sample_time) > 10_000 {
                 if let Ok(mut store) = state.activity.lock() {
                     let _ = store.close_active_segment(last_sample_time + 1000);

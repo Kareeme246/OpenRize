@@ -1,6 +1,3 @@
-//! The classification prompt, output schema and reply validator every provider shares.
-//! The Swift sidecar (`Language.swift`) still builds its own copy of the prompt; keep them in sync.
-
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
@@ -8,9 +5,8 @@ use serde_json::{json, Map, Value};
 
 use super::arbiter::{Label, Votes};
 
-/// Bump on any wording change; it is part of `model_version`.
+// See docs/adr/0028-ai-pipeline.md
 pub const PROMPT_VERSION: u32 = 2;
-/// A real answer with its own votes, not a missing value.
 pub const NO_PROJECT: &str = "No project";
 pub const MAX_DESCRIPTION_WORDS: usize = 15;
 pub const MAX_DESCRIPTION_CHARS: usize = 120;
@@ -69,8 +65,6 @@ pub struct Prompt {
     pub user: String,
 }
 
-/// Distinct display names, same order as `choices`: trimmed, and the 2nd,
-/// 3rd... duplicate get " (2)", " (3)".
 pub fn unique_names(choices: &[Choice]) -> Vec<String> {
     let mut seen: HashMap<&str, u32> = HashMap::new();
     choices
@@ -112,7 +106,6 @@ fn list_section(text: &mut String, title: &str, choices: &[Choice]) {
     }
 }
 
-/// Ports Swift `instructions()` (system) and `prompt()` (user).
 pub fn build(request: &LlmRequest) -> Prompt {
     let mut system = String::from(INSTRUCTIONS);
     if request.projects.is_some() {
@@ -156,8 +149,6 @@ fn project_names(request: &LlmRequest) -> Option<Vec<String>> {
     request.projects.as_deref().map(unique_names)
 }
 
-/// For `response_format: json_schema` (name "ActivityLabel", strict). OpenAI strict-mode
-/// compatible: flat, all keys required, no extra properties.
 pub fn json_schema(request: &LlmRequest) -> Value {
     let mut properties = Map::new();
     properties.insert(
@@ -193,7 +184,6 @@ pub fn json_schema(request: &LlmRequest) -> Value {
     })
 }
 
-/// Extra user-prompt text for servers that reject `json_schema` and fall back to `json_object`.
 pub fn json_object_hint(request: &LlmRequest) -> String {
     let keys = if request.projects.is_some() {
         "description, category, project"
@@ -217,8 +207,6 @@ pub fn json_object_hint(request: &LlmRequest) -> String {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Sample {
     pub category: Option<String>,
-    /// `None` when projects were not requested; `Some(None)` = "No project"
-    /// (also for unknown or missing names); `Some(Some(id))` otherwise.
     pub project: Option<Option<String>>,
     pub description: Option<String>,
 }
@@ -304,8 +292,6 @@ fn description_ok(text: &str) -> Option<String> {
     ok.then(|| text.to_string())
 }
 
-/// Never trust the server: takes the first balanced JSON object (prose or a code fence around
-/// it is fine). Errors only when no JSON object can be parsed.
 pub fn parse_reply(text: &str, request: &LlmRequest) -> Result<Sample, String> {
     let cleaned = strip_think(text)?;
     let object = first_json_object(&cleaned)

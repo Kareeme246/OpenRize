@@ -1,7 +1,3 @@
-//! Timer store - the single source of truth for stopwatch state. Every instant is a wall-clock
-//! epoch ms from `now_epoch_ms` (a monotonic `Instant` stops ticking while a Mac sleeps). A timer's
-//! time is its segments plus the run in progress (`run_span`); timers live in `activity.db`.
-
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -21,9 +17,6 @@ pub struct Timer {
     pub started_at: Option<u64>,
     pub created_at: u64,
     pub ordinal: i64,
-    /// The tag this timer carries, or `None`. Timers that share a tag
-    /// (compared without regard to case) are linked: starting or pausing one
-    /// starts or pauses them all.
     pub tag: Option<String>,
     pub section_id: Option<String>,
 }
@@ -50,8 +43,6 @@ impl TimerSegment {
     }
 }
 
-/// The JSON carries the derived `durationMs` beside the start and end, so a
-/// reader never has to subtract.
 impl Serialize for TimerSegment {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut segment = serializer.serialize_struct("TimerSegment", 4)?;
@@ -68,7 +59,6 @@ impl Serialize for TimerSegment {
 pub struct TimerSavedState {
     pub id: i64,
     pub timer_id: String,
-    /// The timer's label when it was saved; later renames do not rewrite it.
     pub label: String,
     pub elapsed_ms: u64,
     pub saved_at: u64,
@@ -93,8 +83,6 @@ impl Timer {
     }
 }
 
-/// A run that started at `started_at`, ended at `now`. A clock that stepped
-/// back leaves a zero-length run, never a negative one.
 fn run_span(started_at: u64, now: u64) -> (u64, u64) {
     (started_at, now.max(started_at))
 }
@@ -164,12 +152,10 @@ impl TimerStore {
                 |row| row.get(0),
             )
             .unwrap_or(0);
-        // Created idle: naming a tracker is not the same as deciding to bill
-        // time to it, so the card waits for an explicit Start.
         self.conn
             .execute(
                 "INSERT INTO timers (id, label, accumulated_ms, started_at, created_at, ordinal)
-                 VALUES (?1, ?2, 0, NULL, ?3, ?4)", // accumulated_ms is a retired column
+                 VALUES (?1, ?2, 0, NULL, ?3, ?4)",
                 params![id, label, now as i64, next_ordinal],
             )
             .map_err(|error| error.to_string())?;
@@ -208,8 +194,6 @@ impl TimerStore {
         }
     }
 
-    /// Starts every paused timer in `timers` at the same instant in one transaction, so a linked
-    /// set reads one clock; a running timer keeps its own start.
     fn start_all_at(&mut self, timers: &[Timer], now: u64) -> Result<Vec<Timer>, String> {
         let tx = self.conn.transaction().map_err(|error| error.to_string())?;
         for timer in timers.iter().filter(|timer| !timer.is_running()) {
@@ -223,8 +207,6 @@ impl TimerStore {
         self.snapshot()
     }
 
-    /// Pauses every running timer in `timers`, each recording the segment it ran, in one
-    /// transaction so a pause never stops a clock without keeping its time.
     fn pause_all_at(&mut self, timers: &[Timer], now: u64) -> Result<Vec<Timer>, String> {
         let tx = self.conn.transaction().map_err(|error| error.to_string())?;
         for timer in timers {
@@ -273,8 +255,6 @@ impl TimerStore {
         self.snapshot()
     }
 
-    /// Removes the tag when `tag` is `None` or blank. A case-insensitive match takes the
-    /// existing tag's spelling, so "Launch" and "launch" never become two tags.
     pub fn set_tag(&mut self, id: &str, tag: Option<&str>) -> Result<Vec<Timer>, String> {
         self.find(id)?;
         let tag = match tag.map(str::trim).filter(|name| !name.is_empty()) {
@@ -636,8 +616,6 @@ impl TimerStore {
     }
 
     pub fn delete(&mut self, id: &str) -> Result<Vec<Timer>, String> {
-        // One transaction, so a timer can never be left without its rows or
-        // its rows left without a timer.
         let tx = self.conn.transaction().map_err(|error| error.to_string())?;
         let changed = tx
             .execute("DELETE FROM timers WHERE id = ?1", params![id])
@@ -712,9 +690,6 @@ impl TimerStore {
             .map_err(|error| error.to_string())
     }
 
-    /// IDs keep the historical `t<n>` shape (`s<n>` for sections) and never
-    /// get reused after a delete, so the counter lives in `settings` under
-    /// `key` rather than being derived from the current rows of `table`.
     fn take_next_id(&self, key: &str, table: &str, prefix: char) -> Result<u64, String> {
         let stored_next = self.read_setting(key).and_then(|value| value.parse().ok());
         let next = match stored_next {
@@ -777,8 +752,6 @@ fn insert_segment(
     .map_err(|error| error.to_string())
 }
 
-/// A segment is a start and an end, and may be zero length; it cannot end
-/// before it starts.
 pub fn check_span(started_at: u64, ended_at: u64) -> Result<(), String> {
     if ended_at < started_at {
         return Err(
@@ -853,9 +826,6 @@ mod tests {
 
     #[test]
     fn start_is_stamped_from_the_wall_clock_the_card_reads() {
-        // `Start` was once stamped from a monotonic `Instant`, which stops while a Mac sleeps (the
-        // card read 7:16:45 right after Start). This pins the contract: the public `start` stamps
-        // `now_epoch_ms`.
         let mut store = store("start-uses-wall-clock");
         let id = store.create("Stopwatch").unwrap()[0].id.clone();
         let before = now_epoch_ms();
@@ -1647,8 +1617,6 @@ mod tests {
             assert_eq!(store.snapshot().unwrap()[0].accumulated_ms, 4_834_567);
         }
 
-        // A database that already has the new columns but still reads as the
-        // older version (restored mid-upgrade, say) keeps its rows untouched.
         let mut conn = Connection::open(dir.join(DB_FILE)).unwrap();
         conn.execute_batch("PRAGMA user_version = 11;").unwrap();
         crate::migrations::run_migrations(&mut conn).unwrap();

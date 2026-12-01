@@ -26,8 +26,6 @@ interface EntryReviewSheetProps {
   onReject?: (id: string) => void;
   onClose?: () => void;
   onManageCategories?: () => void;
-  /** The view draws a timeline, so a split picks the cut there (`splitting` in
-   * `useEntryReview`), not in the dialog. */
   pickSplitOnTimeline?: boolean;
 }
 
@@ -42,10 +40,6 @@ const MERGE_BLOCKED: Record<"prev" | "next", Record<MergeBlock, string>> = {
   },
 };
 
-/**
- * The review panel bound to `useEntryReview`: ⌘↵ accepts, ⌘⌫ rejects, S splits,
- * Esc closes or leaves a split. The panel itself owns 1–3, C, P and E.
- */
 export function EntryReviewSheet({
   review,
   categories,

@@ -20,10 +20,6 @@ interface LineItemsProps {
   disabled: boolean;
 }
 
-/**
- * Rust prices quantity times rate; the amounts shown are its answer, so the
- * editor never disagrees with the paper.
- */
 export function LineItems({
   lines,
   amounts,
@@ -175,8 +171,6 @@ function LineRow({
           ✕
         </button>
       </div>
-      {/* The inputs share whatever width the card has (the editor column can be
-          narrow); only the amount and the operators keep a fixed size. */}
       <div className="mt-1.5 flex items-center gap-1.5 text-fg-soft tabular-nums">
         {tracked ? (
           <span className="shrink-0 text-fg">

@@ -1,7 +1,3 @@
-//! A browser window's URL, read from its address bar through UI Automation on a
-//! worker thread, since UIA calls can block for as long as the browser is hung.
-//! [`UrlTracker`] smooths reads: grace period, two-read confirmation, retry backoff.
-
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -22,7 +18,6 @@ use windows::Win32::UI::Accessibility::{
 };
 
 const GRACE: Duration = Duration::from_secs(8);
-/// While the worker is stuck nothing can be confirmed, so the last URL outlives `GRACE`.
 const STALLED_GRACE: Duration = Duration::from_secs(30);
 const SWITCH_READS: u8 = 2;
 const MISSES_BEFORE_BACKOFF: u32 = 3;
@@ -52,17 +47,14 @@ struct UrlTracker {
     confirmed: Option<Instant>,
     pending: Option<(Option<String>, u8)>,
     title: Option<String>,
-    /// The title changed, so `shown` may be the old page: replace it without a second read.
     retitled: bool,
     requested: Option<Instant>,
     misses: u32,
     retry_at: Option<Instant>,
-    /// Fixed for a window's life, so it is kept even when `touch` forgets the page.
     private: Option<bool>,
 }
 
 impl UrlTracker {
-    /// After a long gap the old URL (or a reused handle) means nothing, so it goes.
     fn touch(&mut self, now: Instant) {
         if self
             .requested
@@ -77,7 +69,6 @@ impl UrlTracker {
         self.requested = Some(now);
     }
 
-    /// A new title means a navigation and the bar already shows it: skip confirmation.
     fn retitle(&mut self, title: &str) {
         if self.title.as_deref().is_some_and(|last| last != title) {
             self.retitled = true;
@@ -129,8 +120,6 @@ impl UrlTracker {
         self.confirmed = Some(now);
     }
 
-    /// Whether the focused bar holds an edit of the page being shown. An empty bar
-    /// or unrelated text does not keep the previous URL.
     fn editing(&self, text: Option<&str>) -> bool {
         let Some(text) = text.map(str::trim) else {
             return true;
@@ -151,8 +140,6 @@ impl UrlTracker {
     }
 
     fn see(&mut self, url: Option<String>, now: Instant) {
-        // Nothing to protect once the previous URL has lapsed or never was,
-        // and a retitled window is a different page.
         if self.retitled || !self.fresh(now, GRACE) || url == self.shown {
             self.shown = url;
             self.pending = None;
@@ -170,8 +157,6 @@ impl UrlTracker {
     }
 }
 
-/// The URL shown in a browser window, without ever waiting long. A changed title
-/// makes the next read replace it unconfirmed, and the sampler waits briefly for it.
 pub(super) fn url_of_titled(window: HWND, title: &str) -> Option<String> {
     shared_url_of(window, Some(title))
 }
@@ -186,9 +171,6 @@ fn shared() -> Option<&'static Arc<Shared>> {
     READER.get_or_init(Shared::start).as_ref()
 }
 
-/// Whether a browser window is private. The title settles most (Edge `[InPrivate]`,
-/// Firefox `Private Browsing`); Chrome's Incognito is only in the accessible name,
-/// which the worker reads once. Never waits: until then the title's answer stands.
 pub(super) fn is_private_window(window: HWND, executable: &str, title: &str) -> bool {
     openrize_core::capture::title_marks_private(executable, title)
         || READER
@@ -375,7 +357,6 @@ impl Reader {
 }
 
 impl Reader {
-    /// `None` when unreadable, so the next read retries.
     fn window_private(&mut self, window: isize) -> Option<bool> {
         let automation = self.automation.as_ref()?;
         // SAFETY: a COM call on a live automation object; the handle is only
@@ -388,8 +369,6 @@ impl Reader {
 struct Automation {
     automation: IUIAutomation,
     named: IUIAutomationCacheRequest,
-    /// Properties of the controls the search looks at, fetched with the
-    /// children so the search needs one call per parent, not several per child.
     search: IUIAutomationCacheRequest,
     value: IUIAutomationCacheRequest,
     controls: IUIAutomationCondition,
@@ -574,9 +553,6 @@ enum Match {
     Not,
 }
 
-/// Judges a control by identifiers browsers do not translate. Firefox family: the
-/// AutomationId `urlbar-input` (a ComboBox, not an Edit). Chromium: an Edit of class
-/// `OmniboxViewViews` (forks prefix it); the find bar and others are plain `Textfield`s.
 fn classify(kind: UIA_CONTROLTYPE_ID, id: &str, class: &str) -> Match {
     let text_field = kind == UIA_EditControlTypeId || kind == UIA_ComboBoxControlTypeId;
     if !text_field {
@@ -588,7 +564,6 @@ fn classify(kind: UIA_CONTROLTYPE_ID, id: &str, class: &str) -> Match {
         || class == "Textfield"
         || id.to_ascii_lowercase().contains("find")
     {
-        // Other combo boxes (page and browser settings) are never the bar.
         Match::Other
     } else {
         Match::Fallback
@@ -609,8 +584,6 @@ fn normalize_address(text: &str) -> Option<String> {
     let parsed = url::Url::parse(&url).ok()?;
     let web = matches!(parsed.scheme(), "http" | "https");
     let host = parsed.host_str()?;
-    // A dotless host ("jira", "server:8080") is a page only when the text
-    // says so with a scheme or a port; a lone word is a search.
     let named = host.contains('.') || host == "localhost" || scheme || parsed.port().is_some();
     (web && named).then_some(url)
 }
@@ -796,8 +769,6 @@ mod tests {
         let start = Instant::now();
         let mut tracker = showing("https://a.example/", start);
         tracker.record(page("https://b.example/"), start + secs(1));
-        // Focus in the bar drops a half-seen switch and holds the URL, even
-        // past the grace period, for as long as the typing lasts.
         for second in 2..30 {
             tracker.record(typing("a.exam"), start + secs(second));
             assert_eq!(
@@ -816,7 +787,6 @@ mod tests {
     fn an_empty_focused_bar_is_a_new_tab_with_no_url() {
         let start = Instant::now();
         let mut tracker = showing("https://a.example/", start);
-        // Ctrl+T focuses an empty bar: no page, read twice like any change.
         tracker.record(typing(""), start + secs(1));
         assert!(tracker.url(start + secs(1), false).is_some());
         tracker.record(typing(""), start + secs(2));
@@ -838,8 +808,6 @@ mod tests {
             tracker.record(typing(text), start + secs(1));
             assert!(tracker.url(start + secs(1), false).is_some(), "{text}");
         }
-        // A search typed over it, or text that cannot be read, is not an edit
-        // of the page; unreadable text is given the benefit of the doubt.
         tracker.record(Reading::Typing(None), start + secs(2));
         assert!(tracker.url(start + secs(2), false).is_some());
         tracker.record(typing("how to rust"), start + secs(3));
@@ -976,9 +944,6 @@ mod tests {
         windows
     }
 
-    /// Prints the text fields the search sees in each open browser window and what
-    /// reading the picked one gives. Run: `cargo test --lib address_bar::tests::dump -- --ignored
-    /// --nocapture`
     #[test]
     #[ignore = "reads the live UI of the browsers that are open"]
     fn dump() {
@@ -1021,8 +986,6 @@ mod tests {
         }
     }
 
-    /// Asks `shared_url_of` about each open browser window once a second, as the sampler does.
-    /// Run: `cargo test --lib address_bar::tests::live_urls -- --ignored --nocapture`
     #[test]
     #[ignore = "reads the live UI of the browsers that are open"]
     fn live_urls() {
@@ -1040,9 +1003,6 @@ mod tests {
         }
     }
 
-    /// Prints each open browser window's executable, title, accessible name and privacy.
-    /// Open a private window in each browser first. Run:
-    /// `cargo test --lib address_bar::tests::live_private -- --ignored --nocapture`
     #[test]
     #[ignore = "reads the live UI of the browsers that are open"]
     fn live_private() {
@@ -1052,8 +1012,6 @@ mod tests {
             if title.is_empty() {
                 continue;
             }
-            // The sampler's path: the worker learns the window's name on its
-            // first reads, so ask a few times as the sampler would.
             let mut private = false;
             for _ in 0..4 {
                 let _ = shared_url_of(window, Some(&title));

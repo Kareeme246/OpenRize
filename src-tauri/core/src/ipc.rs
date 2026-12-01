@@ -1,5 +1,3 @@
-//! The local endpoint the running app serves and `rize` connects to: a Unix socket in a private
-//! directory, or a Windows named pipe. Each platform file exposes the same items.
 #[cfg_attr(unix, path = "ipc/unix.rs")]
 #[cfg_attr(windows, path = "ipc/windows.rs")]
 mod platform;
@@ -15,18 +13,12 @@ pub use interprocess::local_socket::Stream;
 use crate::protocol::{self, Request, Response};
 pub use platform::Service;
 
-/// Bounds each read and write, so a stalled peer cannot hang either side. The
-/// app also gives a whole request, and a whole answer, no longer than this.
 pub const TIMEOUT: Duration = Duration::from_secs(30);
 
-/// How often the app tries again for an endpoint it could not take.
 const LISTEN_RETRY: Duration = Duration::from_secs(5);
 
-/// Requests the app answers at once. `rize` sends one per run, so more than a
-/// few at a time is a flood; the rest wait to be accepted.
 const MAX_CONNECTIONS: usize = 8;
 
-/// Every data directory (the installed app, a dev instance) gets its own endpoint.
 pub struct Endpoint {
     address: platform::Address,
 }
@@ -42,8 +34,6 @@ impl Endpoint {
         self.address.connect()
     }
 
-    /// Takes the endpoint for this process. Only the process holding the
-    /// stores' lock may call this, so a leftover endpoint is always stale.
     pub fn listen(&self) -> Result<Service, String> {
         self.address.listen()
     }
@@ -55,8 +45,6 @@ impl Endpoint {
 
 pub fn exchange(mut stream: Stream, request: &Request) -> Result<Response, String> {
     bound(&stream).map_err(|e| e.to_string())?;
-    // A server that turns the connection away answers and hangs up, which can
-    // fail this write; its answer is still waiting to be read.
     let sent = protocol::write_frame(&mut stream, request, protocol::MAX_REQUEST);
     match protocol::read_frame(&mut stream, protocol::MAX_RESPONSE) {
         Ok(response) => Ok(response),
@@ -69,7 +57,6 @@ pub fn exchange(mut stream: Stream, request: &Request) -> Result<Response, Strin
     }
 }
 
-/// Answers every request to `endpoint` with `handle`, each on its own thread.
 pub fn serve(endpoint: Endpoint, handle: impl Fn(Request) -> Response + Send + Sync + 'static) {
     serve_retrying(endpoint, LISTEN_RETRY, handle);
 }
@@ -80,8 +67,6 @@ fn serve_retrying(
     handle: impl Fn(Request) -> Response + Send + Sync + 'static,
 ) {
     std::thread::spawn(move || {
-        // A Windows pipe name is anyone's to take first; the app gets its
-        // endpoint back once whoever holds the name lets go.
         let mut reported = false;
         let service = loop {
             match endpoint.listen() {
@@ -105,7 +90,6 @@ fn serve_retrying(
     });
 }
 
-/// Hands the next connection to a thread of its own, once a slot is free.
 fn admit(
     service: &Service,
     slots: &Arc<Slots>,
@@ -136,8 +120,6 @@ impl Slots {
     }
 }
 
-/// One of the connections being answered; dropping it, even by a panic in the
-/// handler, lets the next one in.
 struct Slot(Arc<Slots>);
 
 impl Slot {
@@ -167,7 +149,6 @@ fn respond(mut stream: Stream, timeout: Duration, handle: impl FnOnce(Request) -
         protocol::MAX_REQUEST,
     );
     let response = match request {
-        // Answered, not dropped, so `rize` can say why it got nothing.
         Ok(_) if !platform::client_allowed(&stream) => Response::error(
             protocol::code::FAILED,
             "OpenRize refused the connection: this program does not run as the user that started the app.",
@@ -182,9 +163,6 @@ fn respond(mut stream: Stream, timeout: Duration, handle: impl FnOnce(Request) -
     );
 }
 
-/// A stream whose reads and writes must all finish by one deadline. A timeout
-/// on each read alone lets a peer sending a byte at a time hold its thread
-/// for as long as the largest frame takes.
 struct Timed<'a> {
     stream: &'a mut Stream,
     until: Instant,
@@ -235,8 +213,6 @@ fn bound(stream: &Stream) -> io::Result<()> {
     stream.set_send_timeout(Some(TIMEOUT)).or_else(unsupported)
 }
 
-/// Named pipes have no I/O timeouts; there the pipe's current-user-only access
-/// is what keeps a stalled peer out, and `MAX_CONNECTIONS` what bounds one.
 fn unsupported(error: io::Error) -> io::Result<()> {
     match error.kind() {
         io::ErrorKind::Unsupported => Ok(()),
@@ -244,7 +220,6 @@ fn unsupported(error: io::Error) -> io::Result<()> {
     }
 }
 
-/// The same directory always names the same endpoint, however it was spelled.
 fn canonical(data_dir: &Path) -> PathBuf {
     let absolute = std::path::absolute(data_dir).unwrap_or_else(|_| data_dir.into());
     if cfg!(unix) {
@@ -254,14 +229,10 @@ fn canonical(data_dir: &Path) -> PathBuf {
     }
 }
 
-/// Windows paths are case-insensitive, so the key uses the spelling the file system reports
-/// (casing, no trailing separator, `.`/`..` or 8.3 names); a missing tail keeps its own spelling.
-/// Folders already in that form hash as before, so an older `rize` still finds a newer app.
 fn on_disk_form(absolute: &Path) -> PathBuf {
     let mut tail = Vec::new();
     let mut base = absolute;
     loop {
-        // Canonical Windows paths are verbatim (`\\?\`), which the key must not be.
         if let Ok(real) = base.canonicalize() {
             let mut form = strip_verbatim(&real);
             form.extend(tail.iter().rev());
@@ -290,7 +261,6 @@ fn strip_verbatim(path: &Path) -> PathBuf {
     }
 }
 
-/// A stable, non-cryptographic endpoint key, short enough for socket paths.
 fn key(path: &Path) -> u64 {
     let mut hash = 0xcbf29ce484222325_u64;
     for byte in path.as_os_str().as_encoded_bytes() {
@@ -344,8 +314,6 @@ mod tests {
             );
         }
 
-        // A folder that is not there yet: the existing part is corrected, the
-        // rest is as typed and loses its trailing separator.
         let missing = canonical(Path::new(&format!("{}\\New\\", text.to_uppercase())));
         assert_eq!(missing, reference.join("New"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -372,7 +340,6 @@ mod tests {
         assert_eq!(response.data.unwrap()["echo"]["kind"], "timersList");
     }
 
-    /// Serves `requests` connections as `serve` does, then gives the endpoint up.
     fn serving(
         endpoint: &Endpoint,
         requests: usize,
@@ -419,8 +386,6 @@ mod tests {
         assert_eq!(most.load(Ordering::SeqCst), 2);
     }
 
-    /// A header promising a megabyte and nothing after it: the per-read
-    /// timeout is far off, the deadline for the whole request is not.
     #[cfg(unix)]
     #[test]
     fn a_request_that_never_completes_is_cut_off_at_the_deadline() {
@@ -433,7 +398,6 @@ mod tests {
         slow.write_all(&(protocol::MAX_REQUEST as u32).to_be_bytes())
             .unwrap();
         let started = Instant::now();
-        // The only slot is taken, so a second request is answered once it frees.
         let waiting = endpoint.call(&Request::new(Operation::TimersList {}));
         let took = started.elapsed();
         assert!(waiting.unwrap().ok);

@@ -12,7 +12,6 @@ interface ClientSheetProps {
   onSaved: (client: Client) => void;
 }
 
-/** ISO 4217 codes are three letters; an empty one means USD everywhere. */
 const CURRENCY = /^[A-Za-z]{3}$/;
 
 export function ClientSheet({ client, onClose, onSaved }: ClientSheetProps) {

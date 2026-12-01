@@ -1,7 +1,3 @@
-//! Long-running stopwatch reminders. Discovery runs once a minute; pending
-//! cards follow the break panel's quiet rules and yield to every break state.
-//! A run is identified by its timer id and start, never accumulated time.
-
 use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
@@ -47,8 +43,6 @@ impl Engine {
         quiet: Option<Quiet>,
         break_visible: bool,
     ) {
-        // Reconcile controls immediately even between the minute checks: a
-        // paused, reset or deleted run must not leave a stale card behind.
         let running: HashMap<Run, &Timer> = timers
             .iter()
             .filter_map(|timer| {

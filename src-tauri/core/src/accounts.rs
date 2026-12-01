@@ -1,7 +1,3 @@
-//! Local accounts: a name and a data folder (not a security boundary: no password or sync). The
-//! data dir itself is "No account"; others live in `accounts/<id>/` beside `accounts.json` and
-//! `switch.json`. Switching restarts the app, so this module is only paths and files.
-
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -22,7 +18,6 @@ pub const MAX_NAME_CHARS: usize = 40;
 
 const RECOVERED_NAME: &str = "Recovered account";
 
-/// Serializes registry read-modify-write within one process so concurrent edits don't lose changes.
 static REGISTRY_EDIT: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,7 +34,6 @@ pub struct Registry {
     pub version: u32,
     pub current: Option<String>,
     pub accounts: Vec<Account>,
-    /// Written by a newer release: shown as it is and never rewritten.
     #[serde(skip)]
     newer: bool,
 }
@@ -69,9 +63,6 @@ impl Registry {
         }
     }
 
-    /// Like `peek`, but repairs what an edit or launch must not build on: an
-    /// unreadable file is moved aside as `accounts.corrupt-<ms>.json`, and the
-    /// account folders found on disk are listed again.
     pub fn load(root: &Path) -> Self {
         match read_file(root) {
             Read::Found(registry) => registry,
@@ -199,7 +190,6 @@ fn read_file(root: &Path) -> Read {
         };
     };
     let Ok(mut registry) = serde_json::from_slice::<Registry>(&bytes) else {
-        // A newer release may have changed the shape; its version still says so.
         let newer = serde_json::from_slice::<serde_json::Value>(&bytes)
             .ok()
             .and_then(|value| value.get("version")?.as_u64())
@@ -213,7 +203,6 @@ fn read_file(root: &Path) -> Read {
             Read::Corrupt
         };
     };
-    // The file is user-editable, and an id becomes a folder name.
     registry.accounts.retain(|account| is_valid_id(&account.id));
     if registry
         .current
@@ -296,8 +285,6 @@ pub fn accounts_dir(root: &Path) -> PathBuf {
     root.join(ACCOUNTS_DIR)
 }
 
-/// The folder an account keeps its files in, or `root` for No account (also for an id
-/// `Registry::add` could not have made).
 pub fn data_dir(root: &Path, current: Option<&str>) -> PathBuf {
     match current {
         Some(id) if is_valid_id(id) => accounts_dir(root).join(id),
@@ -401,8 +388,6 @@ pub struct WindowBounds {
 pub struct Handoff {
     pub to: Option<String>,
     pub adopt: bool,
-    /// Open the window even if this process was started with `--background`:
-    /// the restart repeats the original arguments.
     pub show: bool,
     pub window: Option<WindowBounds>,
 }
@@ -417,8 +402,6 @@ impl Handoff {
         fs::rename(&temp, &path).map_err(|error| format!("could not replace the handoff: {error}"))
     }
 
-    /// Reads the handoff without removing it. An unreadable file is deleted
-    /// and ignored: startup then follows the registry.
     fn read(root: &Path) -> Option<Self> {
         let path = root.join(SWITCH_FILE);
         let bytes = fs::read(&path).ok()?;
@@ -443,9 +426,6 @@ pub struct Launch {
     pub adopted: Option<Adopted>,
 }
 
-/// Runs first at every launch, before any store opens: repairs the registry, finishes a requested
-/// move, and says which folder to open. A move's handoff stays until `adopt` finishes, so a crash
-/// resumes it.
 pub fn launch(root: &Path) -> Launch {
     let registry = Registry::load(root);
     let handoff = Handoff::read(root);
@@ -492,9 +472,6 @@ pub enum Adopted {
     Kept,
 }
 
-/// Moves No account's database and `ml/` into account `id` to open next. Renames only, so safe to
-/// re-run after a crash (`switch.json` stays until the last step); never splits a database from its
-/// WAL. The old process must have exited and `id` must be registered.
 pub fn adopt(root: &Path, id: &str) -> Result<Adopted, String> {
     if !is_valid_id(id) || Registry::peek(root).get(id).is_none() {
         return Err(unknown(id));
@@ -502,8 +479,6 @@ pub fn adopt(root: &Path, id: &str) -> Result<Adopted, String> {
     let target = data_dir(root, Some(id));
     private_fs::create_dir_all(&target)
         .map_err(|error| format!("could not create the account: {error}"))?;
-    // No account's lock, then the account's: the data is owned by neither
-    // process while it moves.
     let _source_lock = lock(root)?;
     let _target_lock = lock(&target)?;
 
@@ -568,9 +543,6 @@ fn move_data(root: &Path, target: &Path) -> Result<Adopted, String> {
 const RENAME_ATTEMPTS: u32 = 20;
 const RENAME_PAUSE: std::time::Duration = std::time::Duration::from_millis(100);
 
-/// `fs::rename`, retried for a couple of seconds when Windows refuses because something has the
-/// file open (a dying previous process or a scanner); other platforms never retry. A failure leaves
-/// everything in place.
 fn rename_when_free(from: &Path, to: &Path) -> io::Result<()> {
     rename_retrying(from, to, RENAME_ATTEMPTS, RENAME_PAUSE)
 }
@@ -985,14 +957,13 @@ mod tests {
         let to = root.join("to");
         fs::write(&from, b"data").unwrap();
 
-        // Windows refuses to rename a file opened without delete sharing.
         #[cfg(windows)]
         {
             use std::os::windows::fs::OpenOptionsExt;
             let hold = || {
                 fs::OpenOptions::new()
                     .read(true)
-                    .share_mode(1) // FILE_SHARE_READ only
+                    .share_mode(1)
                     .open(&from)
                     .unwrap()
             };

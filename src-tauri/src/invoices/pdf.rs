@@ -1,7 +1,3 @@
-//! Invoice PDF composition: one US Letter document per invoice via `printpdf` and embedded
-//! Noto Sans (OFL, see `assets/fonts/OFL.txt`); the only renderer. Coordinates are points
-//! from the top-left, there is no kerning or complex-script shaping (CJK shows as missing glyphs).
-
 use std::rc::Rc;
 
 use printpdf::{
@@ -52,7 +48,6 @@ pub struct PaperLine {
 
 #[derive(Debug, Clone)]
 pub struct PaperInvoice {
-    /// `None` renders a DRAFT: watermark and `Invoice: DRAFT`, no number.
     pub number: Option<String>,
     pub issue_date: String,
     pub due_date: String,
@@ -75,7 +70,6 @@ struct Fonts {
 }
 
 thread_local! {
-    // `ParsedFont` is not `Sync`, so parse once per thread instead of once per app.
     static FONTS: std::cell::OnceCell<Option<Rc<Fonts>>> = const { std::cell::OnceCell::new() };
 }
 
@@ -146,8 +140,6 @@ impl Ctx {
     fn width(&self, weight: Weight, text: &str, size: f32) -> f32 {
         let font = self.font(weight);
         let units = f32::from(font.font_metrics.units_per_em);
-        // Outline-less glyphs (spaces) have no decoded record, so their advance
-        // reads as zero; the font's space width stands in for any whitespace.
         let space = font.space_width.map_or(units / 4.0, |w| w as f32);
         text.chars()
             .map(|c| {
@@ -162,7 +154,6 @@ impl Ctx {
             .sum()
     }
 
-    /// Word-wraps to `max_width`, honoring newlines; a word wider than the column is split.
     fn wrap(&self, weight: Weight, text: &str, max_width: f32, size: f32) -> Vec<String> {
         let mut lines = Vec::new();
         for paragraph in clean(text).lines() {
@@ -381,7 +372,6 @@ impl<'a> Flow<'a> {
                     .map(RowText::Detail),
             );
         }
-        // Keep short rows whole; let very long ones flow line by line.
         let total = lines.len() as f32 * LINE_HEIGHT + 8.0;
         self.ensure(total.min(LINE_HEIGHT * 3.0 + 8.0), true);
 
@@ -497,7 +487,6 @@ fn place_logo(page: &mut Page, id: &XObjectId, px: (usize, usize)) -> f32 {
         transform: XObjectTransform {
             translate_x: Some(Pt(LEFT)),
             translate_y: Some(Pt(PAGE_HEIGHT - 54.0 - height)),
-            // At 72 dpi one pixel is one point; pick the dpi that yields `width`.
             dpi: Some(72.0 * w / width),
             ..XObjectTransform::default()
         },
@@ -609,7 +598,6 @@ pub fn render(invoice: &PaperInvoice) -> Result<Vec<u8>, String> {
         pages: vec![first],
         y: y + 34.0,
     };
-    // A very tall header leaves no room for the table; start it on page two.
     if flow.y > CONTENT_BOTTOM - 80.0 {
         flow.new_page(true);
     } else {

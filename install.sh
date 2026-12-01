@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 
-# Top level and unindented: the release workflow reads this line to check each build against it.
+# See docs/adr/0005-install-sh.md
 requirement='identifier "rize" and notarized and anchor apple generic and certificate leaf[subject.OU] = "Z899WY5Y94"'
 fail() { printf 'rize installer: %s\n' "$1" >&2; exit 1; }
 usage() {
@@ -12,7 +12,6 @@ usage() {
     'Default: latest release, ~/.local/bin. --yes confirms an update without prompting.' \
     'The CLI must be notarized and signed by the OpenRize Developer ID.'
 }
-# Everything runs from main, called on the last line, so a truncated download executes nothing.
 main() {
   install_dir=''
   version=latest
@@ -67,7 +66,6 @@ main() {
       old_version=$("$destination" --version 2>/dev/null | awk '{print $NF}' || true)
     fi
     [[ "$old_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$destination exists but its rize version cannot be determined; nothing was replaced. Remove it explicitly to continue."
-    # Compare numeric components without relying on GNU-only sort -V.
     older=$(awk -v a="$old_version" -v b="$new_version" 'BEGIN { split(a,x,"."); split(b,y,"."); for(i=1;i<=3;i++){if(x[i]+0<y[i]+0)exit 0;if(x[i]+0>y[i]+0)exit 1} exit 1 }' && echo yes || echo no)
     [[ "$older" == yes ]] || { printf 'Installed rize %s is not older than release %s; leaving it unchanged.\n' "$old_version" "$new_version"; exit 0; }
     if (( ! yes )); then

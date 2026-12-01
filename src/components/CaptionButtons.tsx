@@ -22,7 +22,6 @@ const GLYPHS: Record<CaptionIcon, string> = {
 
 const ICON_FONT = '"Segoe Fluent Icons", "Segoe MDL2 Assets"';
 
-/** A stripped-down Windows image can lack the icon fonts, and a glyph measures differently in the fallback. */
 const hasIconFont = (() => {
   let known: boolean | undefined;
   return (): boolean => {
@@ -55,7 +54,6 @@ function reportMaximizeButton(rect: ButtonRect | null): Promise<void> {
   return invoke("set_maximize_button", { rect });
 }
 
-/** Rust draws the system menu on right click: WebView2's own caption menu shows stale Maximize/Restore states. */
 export function useWindowMenu(bar: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const element = bar.current;
@@ -78,7 +76,6 @@ export function useWindowMenu(bar: RefObject<HTMLElement | null>): void {
   }, [bar]);
 }
 
-/** Snap Layouts only appears for a window that answers a hit test, so a native window sits over Maximize (src-tauri/src/caption.rs). */
 export function CaptionButtons() {
   const [maximized, setMaximized] = useState(false);
   const [active, setActive] = useState(() => document.hasFocus());
@@ -100,8 +97,6 @@ export function CaptionButtons() {
   useTauriEvent<unknown>("tauri://blur", () => setActive(false));
   useTauriEvent<MaximizeButtonState>(EVENT_MAXIMIZE_BUTTON, setPointer);
 
-  // Tells Rust where the maximize button is: on UI scale, window resize/zoom
-  // and monitor changes.
   useEffect(() => {
     const button = maximizeRef.current;
     if (!button) return;
@@ -190,8 +185,6 @@ export function CaptionButtons() {
         active={active}
         danger
         onClick={() => {
-          // Same close request as Alt+F4: Rust chooses between hiding to the
-          // tray and quitting.
           current.close().catch((cause: unknown) => {
             console.error("Could not close the window", cause);
           });
@@ -223,7 +216,6 @@ function CaptionButton({
   const wash = danger
     ? "hover:bg-[#c42b1c] hover:text-white active:bg-[#c42b1c]/90 active:text-white/70"
     : "hover:bg-surface-strong active:bg-surface";
-  // Over the maximize button the page sees no pointer; Rust reports it instead.
   const reported = pressed ? "bg-surface" : hovered ? "bg-surface-strong" : "";
   return (
     <button

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Dark and light shots for offlinestudios.net from seed.json's day. macOS; needs magick and sqlite3.
-# Usage: capture.sh [checkout] [out-dir] (checkout: commit the seed fits, default this repo).
-# Own identifier and XDG_CONFIG_HOME; index.html is patched to freeze the clock, restored on exit.
 set -euo pipefail
 set -m
 
@@ -13,8 +10,6 @@ IDENTIFIER="com.offlinestudios.openrize.websiteshot"
 DATA_DIR="$HOME/Library/Application Support/$IDENTIFIER"
 CONFIG_HOME="$(mktemp -d)"
 PORT=29183
-# The window is 1492 x 937 pt. At 2x, with the system shadow, it is composed onto a 1604 x 1050 canvas
-# with its top-left corner at (56, 38): the framing the site's screenshot has always had.
 WIN_W=1492
 WIN_H=937
 CANVAS_W=1604
@@ -88,7 +83,6 @@ for THEME in dark light; do
     set position of window 1 of proc to {10, 36}
   end tell" >/dev/null
   sleep 1
-  # Capture by window id, not by screen rectangle: a rectangle grabs whatever is on top.
   WINDOW_ID="$(osascript -l JavaScript -e '
     ObjC.import("CoreGraphics");
     function run(argv) {
@@ -104,7 +98,6 @@ for THEME in dark light; do
   [[ -n "$WINDOW_ID" ]] || { echo "could not find the app window" >&2; exit 1; }
   RAW="$CONFIG_HOME/raw-$THEME.png"
   screencapture -x -l"$WINDOW_ID" "$RAW"
-  # The window is the fully opaque part of the capture; the rest is its shadow.
   BOX="$(magick "$RAW" -alpha extract -threshold 99% -format '%@' info:)"
   BOX_X="${BOX#*+}"; BOX_X="${BOX_X%%+*}"
   BOX_Y="${BOX##*+}"

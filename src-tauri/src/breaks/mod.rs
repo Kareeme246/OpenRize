@@ -1,7 +1,3 @@
-//! Break reminders. A taken break is a `break` activity segment (`activity::KIND_BREAK`); the only
-//! new record is the decision (taken, skipped, missed, idle-credited) in `store.rs`. `engine.rs` is
-//! the pure state machine; this file drives it. Lock order: engine, then activity or timer stores.
-
 pub mod engine;
 mod sound;
 pub mod stopwatch;
@@ -88,7 +84,6 @@ pub fn after_tick(app: &AppHandle, keeps_display_awake: bool, away: bool) {
     run(app, &settings, now, |engine| engine.step(&input));
 }
 
-/// Native suspend/resume notifications share the engine lock with ticks and commands.
 pub(crate) fn power_event(app: &AppHandle, event: crate::capture::PowerEvent) {
     let now = now_epoch_ms();
     let settings = app.state::<AppState>().settings_snapshot().breaks;
@@ -180,8 +175,6 @@ pub fn running_break(app: &AppHandle) -> Option<engine::SwitchedBreak> {
     engine.switched_break(now_epoch_ms())
 }
 
-/// The user is switching accounts: ends a running break now, keeping the
-/// stopwatches it paused paused. Returns it for the account to offer back.
 pub fn pause_for_switch(app: &AppHandle) -> Option<engine::SwitchedBreak> {
     let runtime = app.try_state::<BreakRuntime>()?;
     let now = now_epoch_ms();
@@ -242,8 +235,6 @@ fn run(
     apply(app, &mut engine, effects, now);
     let state = app.state::<AppState>();
     let preferences = state.settings_snapshot();
-    // Trigger discovery is throttled to once a minute inside the stopwatch
-    // engine; each tick still reconciles a card against timer controls.
     let timers = state.store.lock().ok()?.snapshot().ok()?;
     let break_view = engine.view(now, settings, local_time(now));
     let quiet = engine.quiet;
@@ -327,14 +318,10 @@ fn apply(app: &AppHandle, engine: &mut Engine, effects: Vec<Effect>, now: u64) {
     }
 }
 
-/// Sleep closed the break's segment, but the system woke before its planned
-/// end: open a new one so the break goes on.
 fn wake(app: &AppHandle, engine: &mut Engine, id: &str, label: &str, now: u64) {
     if let Err(error) =
         crate::commands::start_session(app.clone(), "break".to_string(), Some(label.to_string()))
     {
-        // The engine still points at the closed segment, so the next tick
-        // ends the break as interrupted.
         eprintln!("could not resume the break: {error}");
         return;
     }
@@ -479,7 +466,6 @@ mod tests {
         assert!(engine
             .power_event(PowerEvent::Suspend, sleep_at, record.segment_id)
             .is_empty());
-        // The capture layer closes the segment at suspend.
         activity.close_active_segment(sleep_at).unwrap();
         let saved = store::list(activity.conn(), 0, sleep_at + 1).unwrap();
         assert_eq!(saved[0].ended_at, None);

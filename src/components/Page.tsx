@@ -222,7 +222,6 @@ export function StatCard({
       {children}
     </>
   );
-  // Top-aligned so values line up across cards with and without a sub line.
   const frame = `shape-cell flex min-w-0 flex-col justify-start rounded-xl border bg-panel p-3 text-left ${
     active ? "border-accent/50 ring-1 ring-accent/30" : "border-line"
   }`;

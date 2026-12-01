@@ -9,8 +9,6 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => ({
   plugins: [react(), tailwindcss()],
 
-  // Tauri dev: keep Rust errors visible, require the fixed port, and do not
-  // watch `src-tauri`.
   clearScreen: false,
   server: {
     port: 1420,

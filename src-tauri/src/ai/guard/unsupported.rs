@@ -1,5 +1,3 @@
-//! No lifetime tie off Windows and macOS; the runtime is not offered there.
-
 use std::process::{Child, Command};
 
 pub struct LifetimeGuard;

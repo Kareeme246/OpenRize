@@ -14,9 +14,6 @@ fn check_accessibility() -> bool {
     unsafe { AXIsProcessTrusted() }
 }
 
-/// Asks the Accessibility service which app has focus, via the system-wide element, which needs no
-/// app to cooperate. A process not really trusted gets `kAXErrorAPIDisabled` whatever the flag
-/// says.
 fn probe() -> Probe {
     // SAFETY: the element is created here and released when the wrapper
     // drops; a successful copy hands back a +1 value that is released too.

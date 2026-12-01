@@ -1,6 +1,3 @@
-//! One owner per minute: writes that give an entry minutes take them from whoever held them,
-//! approved time is never taken, and one Undo gives it all back.
-
 use std::collections::BTreeMap;
 
 use super::*;
@@ -76,8 +73,6 @@ fn minutes(store: &ActivityStore) -> Vec<(u64, u64)> {
     spans(store).into_iter().map(|(_, s, e)| (s, e)).collect()
 }
 
-/// Integrity check: each day's union of entry time equals the sum of their lengths (nothing
-/// double-counted).
 fn assert_union_equals_sum(store: &ActivityStore) {
     if let Some(problem) = days_that_overlap(store) {
         panic!("{problem}");
@@ -740,7 +735,6 @@ fn the_union_equals_the_sum_while_capture_keeps_recording() {
             let pick = |n: u64| -> Option<String> {
                 (!list.is_empty()).then(|| list[(n % list.len() as u64) as usize].id.clone())
             };
-            // Refusals (over approved time, a change that no longer applies)
             let _ = match random(9) {
                 0..=2 => {
                     let to_clock = clock + 1 + random(8);

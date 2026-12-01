@@ -1,5 +1,3 @@
-//! `SMAppService.mainAppService` (macOS 13+).
-
 use objc2::msg_send;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, NSObject};
@@ -7,7 +5,6 @@ use objc2_foundation::NSString;
 
 use super::LoginItemState;
 
-// SMAppService lives in ServiceManagement, which nothing else links.
 #[link(name = "ServiceManagement", kind = "framework")]
 extern "C" {}
 
@@ -18,7 +15,6 @@ fn main_app_service() -> Option<Retained<AnyObject>> {
     unsafe { msg_send![class, mainAppService] }
 }
 
-/// Maps `SMAppServiceStatus`; `NotFound` (3) means never registered, so it reads as off.
 fn from_status(status: isize) -> LoginItemState {
     match status {
         1 => LoginItemState::Enabled,

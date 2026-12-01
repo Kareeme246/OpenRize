@@ -1,6 +1,3 @@
-//! macOS capture: frontmost app via NSWorkspace, window title via the Accessibility API (no
-//! Screen Recording permission needed), browser URL and window mode via AppleScript.
-
 use core_foundation::array::CFArray;
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::string::CFString;
@@ -33,9 +30,6 @@ extern "C" {
     fn CGDisplayIsAsleep(display: u32) -> u32;
 }
 
-/// Nobody can be at the Mac: locked, session switched out, or every display asleep. macOS wakes a
-/// sleeping Mac for background work (Power Nap, iCloud) with the display off, and the idle clock
-/// alone reads as fresh input then.
 pub fn user_is_away() -> bool {
     screen_is_locked() || all_displays_asleep()
 }
@@ -53,7 +47,6 @@ fn screen_is_locked() -> bool {
 
     let raw = unsafe { CGSessionCopyCurrentDictionary() };
     if raw.is_null() {
-        // No window-server session for this process: nobody is at the screen.
         return true;
     }
     let session: CFDictionary<CFString, CFType> =
@@ -102,8 +95,6 @@ pub fn read_active_window() -> Option<WindowSample> {
     let title = window_title(pid, bundle_id.as_deref());
 
     let reply = bundle_id.as_deref().and_then(ask_browser);
-    // A Chromium window says so when asked; Firefox-family and Safari windows say so in their
-    // title. Whatever cannot be told is private (`window_is_private`).
     let private = bundle_id.as_deref().is_some_and(|bid| {
         openrize_core::capture::window_is_private(bid, &title, reply.as_ref().map(|r| r.mode))
     });
@@ -123,13 +114,10 @@ pub fn read_active_window() -> Option<WindowSample> {
 
 const AX_ERROR_NO_VALUE: i32 = -25212;
 
-/// How long one Accessibility call may wait on a stuck app, instead of the system default stalling
-/// the sampler.
 const AX_MESSAGING_TIMEOUT_SECS: f32 = 1.0;
 
 const MAX_WINDOWS_READ: usize = 8;
 
-/// One failure line per kind per this long; the sampler runs every second.
 const FAILURE_LOG_INTERVAL_MS: u64 = 5 * 60 * 1000;
 
 fn failure_log() -> &'static Mutex<FailureLog> {
@@ -243,17 +231,12 @@ fn copy_attribute(element: &CFType, name: &'static str) -> Result<CFType, i32> {
     Ok(unsafe { CFType::wrap_under_create_rule(value) })
 }
 
-/// Directly or through a system service acting for `pid`. Only the assertion's type is read;
-/// its name is never stored.
 fn keeps_display_awake(pid: libc::pid_t) -> bool {
     use core_foundation::array::CFArray;
     use core_foundation::base::CFType;
     use core_foundation::dictionary::CFDictionary;
     use core_foundation::number::CFNumber;
 
-    // IOPMLib.h: kIOPMAssertionTypePreventUserIdleDisplaySleep and its
-    // deprecated alias kIOPMAssertionTypeNoDisplaySleep, which Firefox-based
-    // browsers such as Zen still use for video.
     const DISPLAY_TYPES: [&str; 2] = ["PreventUserIdleDisplaySleep", "NoDisplaySleepAssertion"];
     const LEVEL_OFF: i64 = 0;
 
@@ -293,13 +276,8 @@ fn keeps_display_awake(pid: libc::pid_t) -> bool {
     })
 }
 
-/// How long a browser gets to answer before `osascript` is killed, so a hung browser or an
-/// unanswered Automation prompt cannot stall the sampler (the default Apple Event timeout is two
-/// minutes). The script's own `with timeout` normally ends it first.
 const SCRIPT_DEADLINE: Duration = Duration::from_millis(1500);
 
-/// The script asking a Chromium browser for its front window's URL and mode, one per line. An
-/// error, such as a browser without `mode`, fails the script, which reads as unknown.
 fn chromium_script(bundle_id: &str) -> String {
     format!(
         r#"with timeout of 1 second
@@ -311,8 +289,6 @@ end timeout"#
     )
 }
 
-/// Safari's dictionary has no window mode, so its "normal" only says that it answered: the
-/// window's title is what tells a private one (`capture::title_marks_private`).
 const SAFARI_SCRIPT: &str = r#"with timeout of 1 second
     tell application id "com.apple.Safari"
         set pageURL to ""
@@ -324,9 +300,6 @@ const SAFARI_SCRIPT: &str = r#"with timeout of 1 second
     end tell
 end timeout"#;
 
-/// The browsers that are asked, by exact bundle id: the id is what the script addresses, so an
-/// app merely named like a browser is never scripted and none is launched by name. `None` for
-/// every other app; a browser that does not answer in time gives the unknown reply.
 fn ask_browser(bundle_id: &str) -> Option<BrowserReply> {
     let script = match bundle_id {
         "com.apple.Safari" => SAFARI_SCRIPT.to_string(),
@@ -343,9 +316,6 @@ fn ask_browser(bundle_id: &str) -> Option<BrowserReply> {
     )
 }
 
-/// Runs an AppleScript and returns what it printed, or `None` if it failed or outlived `deadline`
-/// (it is then killed). `osascript` is run by absolute path with an empty environment, so neither
-/// `PATH` nor an `OSA*`/`DYLD_*` variable chooses what runs with the app's Automation grants.
 fn run_script(script: &str, deadline: Duration) -> Option<String> {
     let mut child = Command::new("/usr/bin/osascript")
         .env_clear()
@@ -370,8 +340,6 @@ fn run_script(script: &str, deadline: Duration) -> Option<String> {
             }
         }
     };
-    // The reply is two short lines, far below the pipe's buffer, so the child never waited on
-    // this read to exit.
     let mut stdout = String::new();
     child.stdout.take()?.read_to_string(&mut stdout).ok()?;
     status.success().then_some(stdout)
@@ -389,8 +357,6 @@ impl AppNapAssertion {
 
         let process_info = NSProcessInfo::processInfo();
         let reason_str = NSString::from_str(reason);
-        // Keeps the sampler off App Nap without holding a
-        // PreventUserIdleSystemSleep assertion, so the Mac still idle-sleeps.
         let activity = process_info.beginActivityWithOptions_reason(
             NSActivityOptions::UserInitiatedAllowingIdleSystemSleep,
             &reason_str,
@@ -423,8 +389,6 @@ pub fn register_sleep_listeners(app: tauri::AppHandle) {
     let workspace = NSWorkspace::sharedWorkspace();
     let center = workspace.notificationCenter();
 
-    // These are system transitions, not NSWorkspaceScreensDidSleep/Wake:
-    // display sleep and dark wakes must not be inferred from user_is_away.
     for (name, event) in unsafe {
         [
             (NSWorkspaceWillSleepNotification, PowerEvent::Suspend),
@@ -435,8 +399,6 @@ pub fn register_sleep_listeners(app: tauri::AppHandle) {
         let block = RcBlock::new(move |_notif: std::ptr::NonNull<NSNotification>| {
             super::power_event(&app, event);
         });
-        // The notification center retains the observer and block for the
-        // process lifetime. A nil queue delivers synchronously before sleep.
         unsafe {
             let _ =
                 center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &block);
@@ -467,7 +429,6 @@ mod tests {
             started.elapsed() < Duration::from_secs(5),
             "the child was not killed"
         );
-        // A script that errors, as a refused Automation request does, is no answer either.
         assert_eq!(
             run_script(r#"error "refused" number -1743"#, Duration::from_secs(10)),
             None
@@ -476,8 +437,6 @@ mod tests {
 
     #[test]
     fn only_known_bundle_ids_are_asked_and_the_scripts_address_them_by_id() {
-        // None of these runs a script: an app that only shares a browser's name, a browser
-        // that is not scripted, and an id crafted to break out of the script's string.
         for id in [
             "com.example.Safari",
             "com.vivaldi.Vivaldi",
@@ -486,13 +445,11 @@ mod tests {
         ] {
             assert!(ask_browser(id).is_none(), "{id}");
         }
-        // Not asked, so a Chromium browser outside the list is private.
         assert!(window_is_private(
             "com.vivaldi.Vivaldi",
             "Inbox - Vivaldi",
             None
         ));
-        // A Chromium browser that is asked and does not answer is private; Safari's title decides.
         assert!(!window_is_private(
             "com.apple.Safari",
             "Page",
@@ -517,8 +474,6 @@ mod tests {
 
     #[test]
     fn a_display_assertion_is_attributed_to_the_process_holding_it() {
-        // `caffeinate -d` holds a PreventUserIdleDisplaySleep assertion, the
-        // same kind a browser takes while it plays video.
         let mut caffeinate = std::process::Command::new("caffeinate")
             .args(["-d", "-t", "30"])
             .spawn()

@@ -36,9 +36,7 @@ export function AiEngineBanner({ status }: { status: AiStatus | null }) {
     setDismissed(reason);
     try {
       window.localStorage.setItem(DISMISS_KEY, reason);
-    } catch {
-      // Private storage: the banner simply returns next launch.
-    }
+    } catch {}
   };
 
   return (

@@ -1,5 +1,3 @@
-//! Platforms without a custom caption keep the window frame they are given.
-
 use tauri::WebviewWindow;
 
 use crate::caption::ButtonRect;

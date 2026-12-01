@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 import type { AccessibilityState } from "./types";
 
-/** Dev builds only; the backend checks again (src-tauri/src/dev_tools.rs). */
 export const DEV_TOOLS: boolean = import.meta.env?.DEV === true;
 
 export type AccessibilityChoice =

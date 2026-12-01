@@ -1,7 +1,3 @@
-//! The break state machine: a pure function of time, settings and what the sampler
-//! sees. No I/O; `step` and the commands return `Effect`s for the driver in `mod.rs`.
-//! The work clock (`streak_ms`) resets after a qualifying rest.
-
 use std::collections::HashSet;
 
 use serde::Serialize;
@@ -12,16 +8,10 @@ use crate::settings::{BreakSettings, ScheduledBreak};
 pub const NUDGE_AFTER_MS: u64 = 20_000;
 pub const WELCOME_MS: u64 = 5_000;
 pub const MAX_SNOOZES_IN_ROW: u32 = 3;
-/// An interval reminder due this close before a scheduled break gives way.
 pub const SCHEDULE_LEAD_MS: u64 = 15 * 60_000;
-/// A reminder held back by a playing video this long is dropped as missed.
 pub const DEFER_DROP_MS: u64 = 30 * 60_000;
-/// Right after Start break the user is still at the keyboard; the planned-end
-/// rule ignores that first moment.
 const START_GRACE_MS: u64 = 15_000;
-/// Fresh input this recent after the planned end is "the first input".
 const FRESH_INPUT_MS: u64 = 1_500;
-/// The sampler ticks each second; a longer gap means the Mac slept.
 const TICK_GAP_MS: u64 = 10_000;
 const SCHEDULE_WINDOW_MIN: u32 = 10;
 const MINUTE_MS: u64 = 60_000;
@@ -98,14 +88,10 @@ pub enum Effect {
         close_segment: bool,
         resume_timers: Vec<String>,
     },
-    /// The system slept through the planned end: stretch the break's segment
-    /// and row to that end.
     Sleep {
         id: String,
         ended_at: u64,
     },
-    /// The system woke before the planned end: the break goes on in a new
-    /// segment, since sleep closed the old one.
     Wake {
         id: String,
         label: String,
@@ -138,9 +124,7 @@ pub struct Input<'a> {
     pub tracking_active: bool,
     pub idle_ms: u64,
     pub idle_threshold_ms: u64,
-    /// Locked screen, switched session or every display asleep.
     pub away: bool,
-    /// The frontmost app is keeping the display awake (video, a presentation).
     pub keeps_display_awake: bool,
     pub segment: Option<SegmentNow>,
     pub local: LocalTime,
@@ -148,7 +132,6 @@ pub struct Input<'a> {
 
 #[derive(Debug, Clone, Copy)]
 pub struct LocalTime {
-    /// Local calendar day, as days from the common era.
     pub day_key: i64,
     pub minutes_of_day: u32,
     pub weekday: chrono::Weekday,
@@ -187,7 +170,6 @@ struct Welcome {
     started_at: u64,
     ended_at: u64,
     resumed: Vec<String>,
-    /// Set when the engine, not the user, ended the break.
     note: Option<String>,
     until: u64,
 }
@@ -237,7 +219,6 @@ pub struct BreakView {
     pub ended_at: Option<u64>,
     pub paused_timers: Vec<String>,
     pub resumed_timers: Vec<String>,
-    /// Why the engine ended it, e.g. "The break was cut short".
     pub note: Option<String>,
 }
 
@@ -274,7 +255,6 @@ pub struct Engine {
     welcome: Option<Welcome>,
     idle_seg: Option<(i64, u64)>,
     paused_until: Option<u64>,
-    /// (schedule id, day) pairs already shown, credited or skipped.
     fired: HashSet<(String, i64)>,
     deferred_since: Option<u64>,
 }
@@ -320,14 +300,11 @@ impl Engine {
         }
     }
 
-    /// Starting the break's segment failed: forget the break.
     pub fn abort_begin(&mut self) {
         self.active = None;
     }
 
     pub fn step(&mut self, input: &Input<'_>) -> Vec<Effect> {
-        // A sampler tick can race the suspend callback. Only the real resume
-        // notification may finish the checkpointed break and resume timers.
         if self.suspended {
             return Vec::new();
         }
@@ -341,7 +318,6 @@ impl Engine {
         let break_ms = u64::from(settings.break_minutes) * MINUTE_MS;
 
         if self.day_key != Some(input.local.day_key) {
-            // The first tick after launch keeps the clock rebuilt from today.
             if self.day_key.is_some() {
                 self.streak_ms = 0;
             }
@@ -411,9 +387,6 @@ impl Engine {
         effects
     }
 
-    /// Mid-break bookkeeping: the segment vanishing and the planned end. Input
-    /// during the break never ends it; the user is assumed to be on the break
-    /// and ends it with End break or at its planned end.
     fn step_break(
         &mut self,
         input: &Input<'_>,
@@ -430,8 +403,6 @@ impl Engine {
             (_, None) => false,
         };
         if segment_gone {
-            // Something other than system sleep closed it. Keep the usual
-            // interruption behavior; real suspend is handled by power_event.
             let ended = previous_tick.map_or(now, |tick| (tick + 1_000).min(now));
             self.finish(
                 ended,
@@ -492,9 +463,6 @@ impl Engine {
             .map(|segment| segment.id);
         match (self.idle_seg, current_idle) {
             (None, Some(id)) => {
-                // The segment was backdated to the last input; the engine
-                // only knows it from now, so use the earliest moment it can
-                // prove: the idle time the sampler reports.
                 self.idle_seg = Some((id, now.saturating_sub(input.idle_ms.max(1))));
             }
             (Some((old, started)), current) if current != Some(old) => {
@@ -574,8 +542,6 @@ impl Engine {
             && !self.fired.contains(&(schedule.id.clone(), local.day_key))
     }
 
-    /// Moves a pending reminder along: snooze wake-ups, the nudge, and the
-    /// cases where something more important takes its place.
     fn advance_reminder(&mut self, input: &Input<'_>, effects: &mut Vec<Effect>) {
         let now = input.now;
         let Some(reminder) = &mut self.reminder else {
@@ -828,8 +794,6 @@ impl Engine {
         let Some(reminder) = self.reminder.take() else {
             return Vec::new();
         };
-        // A skipped interval reminder starts a fresh interval; a skipped
-        // scheduled break leaves the work clock alone.
         if reminder.source == Source::Interval {
             self.streak_ms = 0;
         }
@@ -860,17 +824,12 @@ impl Engine {
         self.suspended = suspend;
         if suspend {
             self.quiet = Some(Quiet::Away);
-            // An Idle stretch open at suspend is not credited as a break
-            // through the sleep that follows it.
             self.idle_seg = None;
         }
         let Some(active) = &self.active else {
             return Vec::new();
         };
         if suspend {
-            // A stop or session switch just before suspend must not be
-            // upgraded to a completed break merely because its next sampler
-            // tick is late.
             if active.segment_id.is_some() && active.segment_id != segment_id {
                 let ended_at = self.last_tick.map_or(now, |tick| (tick + 1_000).min(now));
                 let mut effects = Vec::new();
@@ -887,13 +846,11 @@ impl Engine {
         self.last_tick = Some(now);
         let planned_end = active.started_at + active.planned_ms;
         if now < planned_end {
-            // Woke early: the break is still running, so nothing is ended.
             return vec![Effect::Wake {
                 id: active.id.clone(),
                 label: active.label.clone(),
             }];
         }
-        // Slept through the planned end: it ended there, never at the wake.
         let mut effects = vec![Effect::Sleep {
             id: active.id.clone(),
             ended_at: planned_end,
@@ -902,8 +859,6 @@ impl Engine {
         effects
     }
 
-    /// A normal quit ends at `now`; a break that slept past its planned end
-    /// ended there.
     pub fn end_for_exit(&mut self, now: u64) -> Vec<Effect> {
         let mut effects = Vec::new();
         let ended_at = self
@@ -928,9 +883,6 @@ impl Engine {
         })
     }
 
-    /// The user switched accounts: the break ends now, in its own account. Its
-    /// stopwatches stay paused (unlike a break that ends by itself), because
-    /// the account offers to resume them together with the break.
     pub fn end_for_switch(&mut self, now: u64) -> (Vec<Effect>, Option<SwitchedBreak>) {
         let Some(ended) = self.switched_break(now) else {
             return (Vec::new(), None);
@@ -945,9 +897,6 @@ impl Engine {
         (effects, Some(ended))
     }
 
-    /// Starts the rest of a break that a switch ended. Its stopwatches are
-    /// already paused, so it carries them to resume at its end instead of
-    /// pausing any others.
     pub fn resume_break(&mut self, now: u64, resumed: &SwitchedBreak) -> Vec<Effect> {
         if self.active.is_some() {
             return Vec::new();
@@ -1128,8 +1077,6 @@ fn schedule_epoch(schedule: &ScheduledBreak, now: u64, local: LocalTime) -> u64 
     (now as i64 + delta * MINUTE_MS as i64) as u64
 }
 
-/// The work clock after a restart, rebuilt from today's segments:
-/// `(kind, label, start, end)` in time order.
 pub fn streak_from_segments(
     segments: &[(String, Option<String>, u64, u64)],
     now: u64,
@@ -1555,7 +1502,6 @@ mod tests {
             .attach_paused_timers(vec![("timer".into(), "Client work".into())]);
         sim.command(Command::Extend(5));
         let planned_end = sim.now + u64::from(sim.settings.break_minutes + 5) * MIN;
-        // Suspending stamps nothing; the break is still running.
         assert!(sim
             .engine
             .power_event(PowerEvent::Suspend, sim.now, Some(2))

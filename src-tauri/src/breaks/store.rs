@@ -60,7 +60,6 @@ pub fn set_planned(conn: &Connection, id: &str, planned_ms: u64, now: u64) -> Re
     .map_err(|error| error.to_string())
 }
 
-/// Keep the Calendar's segment and break decision in agreement, atomically.
 pub(super) fn complete_sleep(
     conn: &Connection,
     id: &str,
@@ -95,9 +94,6 @@ pub(super) fn set_segment(
     .map_err(|error| error.to_string())
 }
 
-/// Normal quit stamps ended_at in on_exit. A still-open taken row means the
-/// app died without that callback: honor the active break's planned duration,
-/// but never end it after `now`, so a quick relaunch cannot leave a future end.
 pub fn close_orphans(conn: &Connection, now: u64) -> Result<(), String> {
     let mut statement = conn
         .prepare(
@@ -219,8 +215,6 @@ mod tests {
 
         let all = list(&conn, 0, 1_000_000).unwrap();
         assert_eq!(all.len(), 2);
-        // Ordered by when the decision happened: the skipped one came due at
-        // 1000, the taken one started at 2000.
         assert_eq!(all[0].id, "b");
         assert_eq!(all[0].status, "skipped");
         assert_eq!(all[1].id, "a");
@@ -307,8 +301,6 @@ mod tests {
         insert(&conn, &record("quit-or-stop", STATUS_TAKEN, Some(3_000)), 6).unwrap();
         set_ended(&conn, "quit-or-stop", 90_000, 90_000).unwrap();
         insert(&conn, &record("skipped", STATUS_SKIPPED, None), 7).unwrap();
-        // Exercise the actual startup order: ActivityStore first closes open
-        // segments at their start; breaks::init then reconciles decisions.
         let activity = crate::activity::ActivityStore::from_conn(conn).unwrap();
         close_orphans(activity.conn(), 600_000).unwrap();
         let all = list(activity.conn(), 0, 1_000_000).unwrap();
@@ -377,7 +369,6 @@ mod tests {
                VALUES ('Code', 'b', 'activity', NULL, 2260000, NULL);",
         )
         .unwrap();
-        // 10 minutes since the break; the open segment runs to now.
         let streak = rebuild_streak(&conn, 0, 2_860_000, 300_000).unwrap();
         assert_eq!(streak, 600_000);
     }

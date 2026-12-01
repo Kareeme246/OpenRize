@@ -64,24 +64,17 @@ export const SETTINGS_CHANGED = "settings-changed";
 export const ENTRIES_CHANGED = "entries-changed";
 export const TIMERS_CHANGED = "timers-changed";
 export const TIMER_SECTIONS_CHANGED = "timer-sections-changed";
-/** Payload: `{ entryId }`. */
 export const SUGGESTION_READY = "suggestion-ready";
-/** Payload: `AiStatus`. */
 export const AI_STATUS_CHANGED = "ai-status-changed";
 export const ENERGY_CHANGED = "energy-changed";
-/** Main window only: the Pulse panel asked for today's review queue. */
 export const OPEN_REVIEW = "open-review";
-/** Payload: `UpdateStatus`. */
 export const UPDATE_STATUS = "update-status";
 export const PERMISSIONS_CHANGED = "permissions-changed";
 export const ONBOARDING_CHANGED = "onboarding-changed";
-/** Main window only: the reminder asked for Settings > Notifications. */
 export const OPEN_BREAK_SETTINGS = "open-break-settings";
-/** Payload: `BreakState`. */
 export const BREAK_STATE_CHANGED = "break-state-changed";
 export const ACCOUNTS_CHANGED = "accounts-changed";
 
-/** Tauri rejects with a string; React errors are Error objects. Handle both. */
 export function describeError(error: unknown): string {
   if (typeof error === "string") return error;
   if (error instanceof Error) return error.message;
@@ -174,15 +167,10 @@ export async function switchPreview(): Promise<SwitchPreview> {
   return await invoke<SwitchPreview>("switch_preview");
 }
 
-/**
- * Restarts into another account (null: No account); resolves at once, the
- * restart follows after 3s+.
- */
 export async function switchAccount(to: string | null): Promise<void> {
   await invoke("switch_account", { to });
 }
 
-/** `moveExisting` moves the data that belongs to No account into the new one. */
 export async function createAccount(
   name: string,
   moveExisting: boolean,
@@ -232,10 +220,6 @@ export async function openMainWindow(
   await invoke("open_main_window", { review, timerId });
 }
 
-/**
- * Undoes (or redoes) the last entry or catalog change; resolves to what it was
- * ("Split", ...), or null if none.
- */
 export async function undo(redo = false): Promise<string | null> {
   return await invoke<string | null>("undo", { redo });
 }
@@ -496,10 +480,6 @@ export async function deleteVoidInvoice(id: string): Promise<void> {
   await invoke("delete_void_invoice", { id });
 }
 
-/**
- * Pass `id` for a finalized invoice or `draft` for a watermarked render.
- * Resolves to the saved path, or null on cancel.
- */
 export async function exportInvoicePdf(
   target: { id: string } | { draft: InvoiceDraftInput },
 ): Promise<string | null> {
@@ -523,7 +503,6 @@ export async function getInvoiceLogo(): Promise<Uint8Array> {
   return new Uint8Array(await invoke<ArrayBuffer>("get_invoice_logo"));
 }
 
-/** Sends the image bytes as the raw request body; Rust validates and resizes. */
 export async function setInvoiceLogo(image: Uint8Array): Promise<void> {
   await invoke("set_invoice_logo", image);
 }
@@ -574,7 +553,6 @@ export async function queryTimeEntries(
   return await invoke<TimeEntry[]>("query_time_entries", { filter, limit });
 }
 
-/** `boundaries` holds n + 1 ascending local-time edges for n buckets. */
 export async function entryRollup(
   filter: EntryQuery,
   boundaries: number[],
@@ -816,7 +794,6 @@ export function installedReleaseNotes(): Promise<ReleaseNotes[]> {
   return invoke<ReleaseNotes[]>("installed_release_notes");
 }
 
-/** Resolves only if the install fails to restart; otherwise the app relaunches. */
 export function installUpdate(): Promise<void> {
   return invoke<void>("install_update");
 }

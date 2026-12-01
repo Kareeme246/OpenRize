@@ -8,10 +8,7 @@
 
   <body>
     <div id="root"></div>
-    <!-- Pre-paint appearance hint: Dark and Rounded are the defaults, so paint
-         them before styles run unless the last saved preferences (mirrored here
-         by applyAppearance) say otherwise. Rust stays the source of truth -
-         applyAppearance overwrites this as soon as settings load. -->
+    <!-- See docs/adr/0008-appearance-prepaint.md -->
     <script>
       (() => {
         let preference = "dark";

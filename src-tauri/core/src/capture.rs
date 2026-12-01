@@ -1,6 +1,3 @@
-//! What one sample of the foreground window records, and where a sample is judged private (a
-//! private, incognito or InPrivate browser window), so tests on any OS can reach it.
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowSample {
     pub app: String,
@@ -8,18 +5,11 @@ pub struct WindowSample {
     pub bundle_id: Option<String>,
     pub url: Option<String>,
     pub domain: Option<String>,
-    /// The window is a private browsing window. The time still counts; its title and address
-    /// are erased once the entry is classified (see `activity::redact`).
     pub private: bool,
-    /// The app holds a power assertion keeping the display awake (video, calls): the only sign of
-    /// presence without input. Windows infers it from audio, recording or fullscreen, as it cannot
-    /// attribute display requests to a process without admin rights.
     pub keeps_display_awake: bool,
 }
 
 impl WindowSample {
-    /// The sample as the store keeps it: no URL keeps its query or fragment, which hold what the
-    /// person searched for or opened and the tokens of sign-in and share links.
     pub fn for_storage(mut self) -> Self {
         self.url = self.url.as_deref().map(strip_url_detail);
         self
@@ -73,7 +63,6 @@ fn engine_of(app_id: &str) -> Option<Engine> {
         "org.chromium.",
         "ai.perplexity.comet",
     ];
-    // Exact, so a Safari web app ("com.apple.Safari.WebApp.<id>") stays an ordinary app.
     const SAFARI_BUNDLES: [&str; 2] = ["com.apple.safari", "com.apple.safaritechnologypreview"];
     if SAFARI_BUNDLES.contains(&id.as_str()) {
         Some(Engine::Safari)
@@ -90,8 +79,6 @@ fn engine_of(app_id: &str) -> Option<Engine> {
     }
 }
 
-/// What Firefox-family browsers append to a private window's title, in every locale Zen ships
-/// (from Zen 1.x `browser.ftl`). A private window always ends with it; a normal one with the brand.
 const FIREFOX_PRIVATE_SUFFIXES: [&str; 37] = [
     "التصفح الخاص",
     "Поверително сърфиране",
@@ -132,10 +119,6 @@ const FIREFOX_PRIVATE_SUFFIXES: [&str; 37] = [
     "隱私瀏覽",
 ];
 
-/// What Safari's accessibility title adds to a private window, in every locale Safari 27 ships:
-/// the text after the window's own title in its `%@, Private Browsing` format
-/// (`-[BrowserWindow accessibilityTitle]`, Safari.framework `Localizable.strings`). Thai is the one
-/// locale that puts it before the title instead.
 const SAFARI_PRIVATE_SUFFIXES: [&str; 36] = [
     "\u{60c} التصفح الخاص",
     ", navegació privada",
@@ -176,7 +159,6 @@ const SAFARI_PRIVATE_SUFFIXES: [&str; 36] = [
 ];
 const SAFARI_PRIVATE_PREFIX_TH: &str = "ท่องเว็บแบบส่วนตัวเรื่อง";
 
-/// Locale-dependent for everything except Edge, whose `[InPrivate]` is the same in every language.
 pub fn title_marks_private(app_id: &str, title: &str) -> bool {
     let title = title.trim();
     match engine_of(app_id) {
@@ -194,11 +176,6 @@ pub fn title_marks_private(app_id: &str, title: &str) -> bool {
     }
 }
 
-/// Whether a macOS window counts as private. A browser whose mode cannot be told is taken as
-/// private, never as normal: a Chromium browser that did not say "normal" (not asked, no
-/// Automation permission, hung, timed out; its title marker depends on the language), and a
-/// Firefox-family or Safari window with no readable title. Those two say it in the title alone,
-/// so an unanswered script costs them the URL, not the title.
 pub fn window_is_private(app_id: &str, title: &str, answer: Option<Mode>) -> bool {
     let Some(engine) = engine_of(app_id) else {
         return false;
@@ -212,8 +189,6 @@ pub fn window_is_private(app_id: &str, title: &str, answer: Option<Mode>) -> boo
     }
 }
 
-/// Edge puts `[InPrivate]` between page and product name; Chrome's accessible name ends in
-/// `(Incognito)`; Brave, Vivaldi and Opera call theirs private.
 pub fn chromium_name_marks_private(name: &str) -> bool {
     let name = name.trim();
     name.contains("[InPrivate]")
@@ -223,12 +198,10 @@ pub fn chromium_name_marks_private(name: &str) -> bool {
         || name.ends_with(" - Private")
 }
 
-/// What a browser said about its front window when asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
     Normal,
     Private,
-    /// It did not say: the script failed, was refused or timed out, or the answer made no sense.
     #[default]
     Unknown,
 }
@@ -239,8 +212,6 @@ pub struct BrowserReply {
     pub mode: Mode,
 }
 
-/// Line 1 is the page URL (empty when there is none), line 2 the window mode ("normal" or
-/// "incognito"). Without a mode the reply is not trusted for a URL either.
 pub fn parse_browser_reply(stdout: &str) -> BrowserReply {
     let mut lines = stdout.lines().map(str::trim);
     let url = lines
@@ -258,7 +229,6 @@ pub fn parse_browser_reply(stdout: &str) -> BrowserReply {
     }
 }
 
-/// A URL without its query and fragment, which hold searches, tokens and document ids.
 pub fn strip_url_detail(url: &str) -> String {
     let end = url.find(['?', '#']).unwrap_or(url.len());
     url[..end].to_string()
@@ -301,8 +271,6 @@ mod tests {
             "firefox.exe",
             "ページ \u{2014} Mozilla Firefox プライベートブラウジング"
         ));
-        // A normal window ends with the brand, even when the page talks about
-        // private browsing.
         assert!(!title_marks_private(
             "zen.exe",
             "*BEST* Method \u{2014} Zen Browser"
@@ -349,7 +317,6 @@ mod tests {
         assert_eq!(reply.mode, Mode::Normal);
         assert_eq!(reply.url.as_deref(), Some("https://example.com/"));
 
-        // A page that is not the web, or no page at all, has no URL.
         let reply = parse_browser_reply("chrome://newtab/\nincognito");
         assert_eq!((reply.url, reply.mode), (None, Mode::Private));
         let reply = parse_browser_reply("\nnormal");
@@ -390,7 +357,6 @@ mod tests {
             assert!(!title_marks_private(id, "Apple"));
             assert!(!title_marks_private(id, "Private Browsing - Apple Support"));
         }
-        // Another browser showing a page with that title is not Safari's marker.
         assert!(!title_marks_private(
             "com.google.Chrome",
             "Tips, Private Browsing"
@@ -410,17 +376,14 @@ mod tests {
             "Apple, Private Browsing",
             Some(Mode::Normal)
         ));
-        // Asked and no answer (Automation refused, Safari hung): the title still settles it.
         assert!(!window_is_private(safari, "Apple", Some(Mode::Unknown)));
         assert!(window_is_private(
             safari,
             "Apple, Private Browsing",
             Some(Mode::Unknown)
         ));
-        // No Accessibility title: nothing says the window is normal.
         assert!(window_is_private(safari, "", Some(Mode::Normal)));
         assert!(window_is_private(safari, "  ", None));
-        // Safari Technology Preview is not asked; its title still settles it.
         let preview = "com.apple.SafariTechnologyPreview";
         assert!(!window_is_private(preview, "Apple", None));
         assert!(window_is_private(preview, "Apple, Private Browsing", None));
@@ -444,13 +407,11 @@ mod tests {
             "Inbox - Google Chrome",
             Some(Mode::Unknown)
         ));
-        // The title marker still counts when the answer lags behind a window switch.
         assert!(window_is_private(
             chrome,
             "Inbox - Google Chrome (Incognito)",
             Some(Mode::Normal)
         ));
-        // Vivaldi, Opera and the like are not asked, and their title marker is per language.
         assert!(window_is_private(
             "com.vivaldi.Vivaldi",
             "Inbox - Vivaldi",

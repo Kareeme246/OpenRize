@@ -134,8 +134,6 @@ fn lists_only_approved_billable_uninvoiced_time_for_the_client() {
     assert!(billable_entries(&conn, "c", 5, 5, None).is_err());
 }
 
-/// Billable time is approved time, which no other entry can take, and a new entry
-/// only gains minutes from pending ones: no two billable entries share a minute.
 #[test]
 fn billable_time_written_through_the_store_never_overlaps() {
     use openrize_core::activity::{ActivityStore, APPROVED_OVERLAP};
@@ -688,7 +686,6 @@ fn page_count(pdf: &[u8]) -> usize {
         .count()
 }
 
-/// Renders the risky specimens; set `OPENRIZE_INVOICE_SAMPLES` to keep the PDFs.
 #[test]
 fn renders_short_long_unicode_and_draft_specimens() {
     let short = pdf::render(&paper_fixture(

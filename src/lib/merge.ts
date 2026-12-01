@@ -1,8 +1,3 @@
-/**
- * A neighbour overlaps the open entry or is within `MERGE_GAP_MS`, on one local
- * day. Keep in step with `merge_gap` in src-tauri/core/src/activity.rs.
- */
-
 import type { TimeEntry } from "./types";
 
 export const MERGE_GAP_MS = 300_000;
@@ -35,10 +30,6 @@ function sameLocalDay(left: number, right: number): boolean {
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 }
 
-/**
- * Start decides, then end, then id, so an overlapping entry lands on exactly
- * one side.
- */
 function startsBefore(other: TimeEntry, current: TimeEntry): boolean {
   if (other.startedAt !== current.startedAt) {
     return other.startedAt < current.startedAt;
@@ -47,10 +38,6 @@ function startsBefore(other: TimeEntry, current: TimeEntry): boolean {
   return other.id < current.id;
 }
 
-/**
- * Untracked time between the entries; 0 on overlap, `undefined` when too far
- * apart or on another day.
- */
 function gapBetween(
   current: TimeEntry,
   endMs: number,
@@ -69,9 +56,6 @@ function gapBetween(
       ? gapBefore
       : undefined;
   }
-  // Overlap: the merged span is one day's work only if it ends on the day it
-  // starts. Its last instant is the one before the end, so a span that stops
-  // exactly at midnight still belongs to the day before.
   const start = Math.min(current.startedAt, other.startedAt);
   const end = Math.max(endMs, other.endedAt);
   return sameLocalDay(start, Math.max(start, end - 1)) ? 0 : undefined;

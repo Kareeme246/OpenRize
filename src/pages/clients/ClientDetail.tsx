@@ -64,7 +64,6 @@ export function ClientDetail({
   const showToast = useToast();
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // Rust sends `null` for a client that is not archived.
   const archived = Boolean(client.archivedAt);
   const currency = client.currency || "USD";
   const now = Date.now();
@@ -104,7 +103,6 @@ export function ClientDetail({
             : undefined;
           return {
             value: project.id,
-            // A project has one client: choosing one that has another moves it.
             label: other ? `${project.name} (now ${other.name})` : project.name,
             color: project.color,
           };

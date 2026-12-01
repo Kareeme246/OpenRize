@@ -24,7 +24,6 @@ export interface PublishOptions {
   noCurrent?: boolean;
   purge?: boolean;
   promote?: boolean;
-  /** Updater public key the installers must be signed by; tauri.conf.json's by default. */
   publicKey?: string;
   log?: (line: string) => void;
   warn?: (line: string) => void;
@@ -37,7 +36,6 @@ export interface PublishResult {
 
 const MIN_INSTALLER_BYTES = 1_000_000;
 const IMMUTABLE = "public, max-age=31536000, immutable";
-// Releases up to 0.10.2 were published without a DMG signature; from this version on it is required.
 const DMG_SIGNED_SINCE = "0.10.3";
 
 export function releaseAssetNames(
@@ -57,7 +55,6 @@ const compare = (a: string, b: string) =>
 const isSigned = (target: OpenRizeTarget, version: string) =>
   target === "windows" || compare(version, DMG_SIGNED_SINCE) >= 0;
 
-/** Every release asset the publisher reads: the installers and the signatures it requires. */
 export function releaseFileNames(version: string): string[] {
   const names = releaseAssetNames(version);
   return OPENRIZE_TARGETS.flatMap((target) =>
@@ -77,10 +74,6 @@ function updaterPublicKey(): string {
   return config.plugins.updater.pubkey;
 }
 
-/**
- * The release itself is not trusted: an installer must carry the updater key's signature, made for
- * this version's file. Only DMGs older than `DMG_SIGNED_SINCE` pass on a format check alone.
- */
 function checkInstaller(
   target: OpenRizeTarget,
   version: string,
@@ -117,15 +110,12 @@ function checkInstaller(
       `${path} is not signed by the updater key: ${error instanceof Error ? error.message : error}`,
     );
   }
-  // Tauri signs "file:<name>" into the trusted comment; the name carries the version, so another
-  // release's genuine installer cannot stand in for this one. Only its letter case differs.
   const signedFile = `file:${basename(path)}`.toLowerCase();
   if (!comment.toLowerCase().split("\t").includes(signedFile)) {
     throw new PublishError(`${path}.sig was made for another file: ${comment}`);
   }
 }
 
-/** Order matters: installers first, then the manifest, `current.json` last, so no visitor sees a missing build. */
 export async function publishRelease(
   store: ObjectStore,
   options: PublishOptions,
@@ -239,8 +229,6 @@ export async function publishRelease(
   }
   await setCurrent(manifest);
 
-  // 5. Releases are kept by default. Only with --purge, and only once the new release is current and
-  // read back, drop the previous one.
   if ((await readManifest(CURRENT_MANIFEST_KEY))?.version !== version) {
     throw new PublishError(
       "current.json did not read back as the new version; keeping everything",
@@ -258,7 +246,6 @@ export async function publishRelease(
     ];
     let deleted = 0;
     for (const key of previousKeys) {
-      // Never delete anything outside the previous release's folder or anything the new release uses.
       if (
         !key.startsWith(releasePrefix(current.version)) ||
         key.startsWith(releasePrefix(version)) ||

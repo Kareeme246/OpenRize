@@ -8,14 +8,9 @@ use std::process::Command;
 use sha2::{Digest, Sha256};
 
 fn main() {
-    // The app reads the embedder's file name and identity from these, so the shipped file and the
-    // tag stored on every vector cannot drift apart. Set for every target: the consts are compiled
-    // even where nothing is staged.
     println!("cargo:rustc-env=OPENRIZE_EMBEDDER_FILE={}", EMBEDDER.file);
     println!("cargo:rustc-env=OPENRIZE_EMBEDDER_TAG={}", EMBEDDER.tag());
 
-    // The Swift ML sidecar is macOS-only. Each externalBin must exist before
-    // `tauri_build::build()`, which copies it next to the app binary and fails if one is missing.
     let os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if os == "macos" {
         build_ml_sidecar();
@@ -28,8 +23,6 @@ fn main() {
     tauri_build::build()
 }
 
-/// Builds the CLI package, not the Tauri application. A separate target
-/// directory avoids a nested Cargo lock on the app build.
 fn build_cli_sidecar() {
     println!("cargo:rerun-if-changed=cli/Cargo.toml");
     println!("cargo:rerun-if-changed=cli/src");
@@ -118,8 +111,6 @@ fn build_ml_sidecar() {
     let staged = manifest_dir
         .join("binaries")
         .join(format!("openrize-ml-{target}"));
-    // Copy only on change: tauri-build watches the staged file, so rewriting
-    // an identical binary would rerun this script on every build.
     let unchanged = matches!(
         (fs::read(&built), fs::read(&staged)),
         (Ok(fresh), Ok(current)) if fresh == current
@@ -136,9 +127,9 @@ fn build_ml_sidecar() {
     }
 }
 
-/// The one llama.cpp build the golden-set benchmark ran on; bump it only together with a re-run.
+// See docs/adr/0012-bundled-ai-runtime.md
 const LLAMA_BUILD: &str = "b11146";
-/// Bump when the staging steps below change, so existing checkouts restage.
+// See docs/adr/0011-build-script.md
 const STAGE_REVISION: &str = "2";
 
 struct LlamaAsset {
@@ -167,7 +158,6 @@ const LLAMA_MACOS_DYLIBS: [&str; 10] = [
     "libggml-rpc.0.dylib",
     "libggml-base.0.dylib",
 ];
-/// DLLs `llama-server.exe` needs besides the `ggml-*` backends ggml loads from its own directory.
 const LLAMA_WINDOWS_DLLS: [&str; 6] = [
     "llama-server-impl.dll",
     "llama-common.dll",
@@ -177,9 +167,6 @@ const LLAMA_WINDOWS_DLLS: [&str; 6] = [
     "ggml.dll",
 ];
 
-/// Stages the pinned `llama-server` runtime, bundled so it is never fetched at run time:
-/// `binaries/llama-server-<triple>` (externalBin) and `binaries/llama-runtime-<os>/` (dylibs or DLLs
-/// plus the license), which the platform configs ship beside it.
 fn stage_llama_server() {
     println!("cargo:rerun-if-changed=llama.cpp-LICENSE");
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
@@ -212,7 +199,6 @@ fn stage_llama_server() {
         let _ = fs::remove_file(&stamp_path);
         let _ = fs::remove_dir_all(&runtime);
         fs::create_dir_all(&runtime).expect("could not create the llama runtime dir");
-        // The Windows archive ships no MIT license text, so both platforms use the committed copy.
         fs::copy(
             manifest.join("llama.cpp-LICENSE"),
             runtime.join("llama.cpp-LICENSE"),
@@ -226,8 +212,6 @@ fn stage_llama_server() {
         fs::write(&stamp_path, stamp).expect("could not write the llama runtime stamp");
     }
     if !windows {
-        // tauri-build copies only the externalBin next to the dev binary; the staged server finds
-        // its dylibs there through its `@loader_path` rpath.
         let profile_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"))
             .ancestors()
             .nth(3)
@@ -249,11 +233,7 @@ fn copy_if_changed(from: &Path, to: &Path) {
     }
 }
 
-/// The embedder that ships for T1 (docs/design/local-models.md, "Bundled fallback models"):
-/// bge-small-en-v1.5 as Q8_0 GGUF, which the runtime pools with CLS and normalises, so cosine
-/// similarity is meaningful. MIT, pinned to a Hugging Face commit and verified like the runtime.
 struct EmbedderAsset {
-    /// The catalog id its identity starts with.
     id: &'static str,
     revision: u32,
     file: &'static str,
@@ -271,14 +251,11 @@ const EMBEDDER: EmbedderAsset = EmbedderAsset {
 };
 
 impl EmbedderAsset {
-    /// `<catalog id>@r<revision>-<sha8>`, the form every vector is tagged with.
     fn tag(&self) -> String {
         format!("{}@r{}-{}", self.id, self.revision, &self.sha256[..8])
     }
 }
 
-/// Stages the embedder GGUF as `binaries/models/<file>`; the platform configs ship that folder as
-/// the bundle's `models/`, beside `llama-server`.
 fn stage_embedder() {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let models = manifest.join("binaries/models");
@@ -410,8 +387,6 @@ fn stage_llama_macos(archive: &Path, runtime: &Path, server: &Path) {
 
     fs::write(server, resolve("llama-server")).expect("could not stage llama-server");
     make_executable(server);
-    // The bundle keeps the dylibs in Contents/Frameworks; `@loader_path` stays for the dev copy.
-    // Editing load commands voids the signature, and arm64 refuses to run an unsigned binary.
     run_tool(
         "install_name_tool",
         &[

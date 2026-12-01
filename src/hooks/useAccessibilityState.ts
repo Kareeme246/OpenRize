@@ -3,10 +3,6 @@ import * as api from "../lib/api";
 import type { AccessibilityState } from "../lib/types";
 import { useTauriEvent } from "./useTauriEvent";
 
-/**
- * The backend's Accessibility state from `permissions-changed`; `null` until
- * the first answer.
- */
 export function useAccessibilityState(): AccessibilityState | null {
   const [state, setState] = useState<AccessibilityState | null>(null);
 

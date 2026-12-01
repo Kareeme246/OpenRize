@@ -1,7 +1,3 @@
-//! Tier 0 rules (a hit is confidence 1.0). Each segment takes the most specific match (path/url
-//! prefix > title > domain > app, then priority); a rule decides the entry only when it covers
-//! at least `HIT_COVERAGE` of its active time.
-
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -169,7 +165,6 @@ fn expand_home(path: &str, home: Option<&str>) -> String {
     }
 }
 
-/// Windows paths are compared lowercased with `/` separators.
 fn path_prefix_matches(
     segment: &ActivitySegment,
     pattern: &str,
@@ -188,7 +183,6 @@ fn path_prefix_matches(
     let title = fold(&segment.title);
     let url_path = segment.url.as_deref().map(|url| {
         let url = fold(url.strip_prefix("file://").unwrap_or(url));
-        // `file:///C:/Code` leaves `/C:/Code`; the drive is the path's start.
         match url.as_bytes() {
             [b'/', drive, b':', ..] if windows && drive.is_ascii_alphabetic() => url[1..].into(),
             _ => url,
@@ -335,7 +329,6 @@ mod tests {
             Some("/Users/k"),
             false
         ));
-        // Case and backslashes mean something there.
         assert!(!path_prefix_matches(
             &title,
             "~/code/proj",

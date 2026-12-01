@@ -54,23 +54,16 @@ export function useTimers(): TimersApi {
       });
   }, [setTimers]);
 
-  // ONE interval for the whole page. N running stopwatches cost one repaint per
-  // second, not N - this is the reason the tick lives here and not in a card.
   useEffect(() => {
     const handle = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(handle);
   }, []);
 
-  // The tray can pause a timer without the frontend asking, so Rust broadcasts
-  // the authoritative list and we replace state from it.
   useTauriEvent<Timer[]>(api.TIMERS_CHANGED, (payload) => {
     setTimers(payload);
     setError(null);
   });
 
-  // Every command answers with the full list, so state is replaced, never
-  // patched - the UI cannot invent a timer that is not on disk. Resolves to
-  // that list, or null when the command failed.
   const send = useCallback(
     (action: Promise<Timer[]>): Promise<Timer[] | null> =>
       action
@@ -103,7 +96,6 @@ export function useTimers(): TimersApi {
     (label: string) => confirm(api.createTimer(label), `Created "${label}"`),
     [confirm],
   );
-  // Starting and pausing show on the card itself; a toast would only repeat it.
   const start = useCallback(
     (id: string) => void send(api.startTimer(id)),
     [send],

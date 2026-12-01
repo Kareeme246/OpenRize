@@ -1,5 +1,3 @@
-//! What the "Keep activity until" sweep, deleting an entry and the address migration leave
-//! behind, down to the bytes of the database file.
 use super::*;
 
 const NOW: u64 = 100 * ONE_DAY_MS;
@@ -25,7 +23,6 @@ fn text(store: &ActivityStore, sql: &str) -> Option<String> {
     store.conn.query_row(sql, [], |row| row.get(0)).unwrap()
 }
 
-/// An old and a recent entry, each with everything the app derives from one.
 fn seed(store: &ActivityStore) {
     for (id, at) in [("old", OLD), ("recent", RECENT)] {
         let end = at + HOUR;
@@ -66,7 +63,6 @@ fn the_sweep_removes_what_was_derived_from_old_activity_and_keeps_the_timesheet(
 
     assert_eq!(store.purge_older_than(30, NOW).unwrap(), 1);
 
-    // The timeline and everything read off it are gone for the old entry only.
     assert_eq!(count(&store, "SELECT COUNT(*) FROM segments"), 1);
     assert_eq!(
         text(
@@ -96,8 +92,6 @@ fn the_sweep_removes_what_was_derived_from_old_activity_and_keeps_the_timesheet(
         .as_deref(),
         Some("Zqxwvj Kplmnb")
     );
-    // Events stay as the entry's history; only the text they carried goes. An undo's payload
-    // names the action and is what its label is made of.
     assert_eq!(
         text(
             &store,
@@ -111,7 +105,6 @@ fn the_sweep_removes_what_was_derived_from_old_activity_and_keeps_the_timesheet(
         count(&store, "SELECT COUNT(*) FROM entry_events WHERE entry_id = 'recent' AND payload LIKE '%Zqxwvj%'"),
         1
     );
-    // A site not seen since goes; one the user set something on stays.
     assert_eq!(
         text(
             &store,
@@ -121,7 +114,6 @@ fn the_sweep_removes_what_was_derived_from_old_activity_and_keeps_the_timesheet(
         Some("defaulted,excluded,site-recent")
     );
 
-    // The entries are the timesheet: both stay, described, and no job comes back for them.
     assert_eq!(
         count(&store, "SELECT COUNT(*) FROM time_entries WHERE description = 'Zqxwvj plan' AND deleted_at IS NULL"),
         2
@@ -203,7 +195,6 @@ fn a_deleted_entry_can_be_undone_for_a_day_and_is_then_gone_with_all_it_left() {
     store.delete_time_entry("a", NOW).unwrap();
     assert_eq!(rows_of(&store, "a"), 5, "deleting only hides the entry");
 
-    // Inside the window the sweep leaves it, and undo brings it back whole.
     store
         .purge_older_than(0, NOW + DELETED_ENTRY_GRACE_MS - 1)
         .unwrap();
@@ -228,7 +219,6 @@ fn a_deleted_entry_can_be_undone_for_a_day_and_is_then_gone_with_all_it_left() {
     assert_eq!(rows_of(&store, "a"), 0);
     assert_eq!(rows_of(&store, "b"), 5, "another entry was touched");
 
-    // The window has closed: undo says so instead of half-restoring.
     let error = store.undo(NOW + DELETED_ENTRY_GRACE_MS + 2).unwrap_err();
     assert!(error.contains("changed since"), "{error}");
     assert_eq!(rows_of(&store, "a"), 0);
@@ -266,7 +256,6 @@ fn holds(bytes: &[u8], needle: &str) -> bool {
         .any(|window| window == needle.as_bytes())
 }
 
-/// The title as stored, and three of the trigrams the search index makes of it.
 const TRACES: [&str; 5] = ["Zqxwvj", "zqx", "xwv", "kpl", "bank.example"];
 
 #[test]
@@ -331,7 +320,6 @@ fn a_swept_title_is_not_in_the_database_file_in_any_form() {
             "{trace} is still in the file after the sweep"
         );
     }
-    // The kept entry is still there to read.
     assert!(holds(&after, "Planning"));
     drop(store);
     for trace in TRACES {
@@ -359,7 +347,6 @@ fn a_title_indexed_before_its_window_was_known_private_leaves_no_trigrams() {
             keeps_display_awake: false,
         })
     };
-    // The browser answers a moment late: the title is indexed as a normal window's first.
     store.tick(sample(false), 0, NOW).unwrap();
     assert_eq!(
         count(
@@ -387,7 +374,6 @@ fn a_title_indexed_before_its_window_was_known_private_leaves_no_trigrams() {
         redact::redact_private_detail(&store.conn, later).unwrap(),
         1
     );
-    // The site it listed while the window still read as normal went with the flag.
     assert_eq!(
         count(&store, "SELECT COUNT(*) FROM apps WHERE kind = 'site'"),
         0
@@ -400,11 +386,8 @@ fn a_title_indexed_before_its_window_was_known_private_leaves_no_trigrams() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// id, url, domain, private, title.
 type Stored = (i64, Option<String>, Option<String>, i64, String);
 
-/// A database as version 15 left it: addresses stored whole, and an index that keeps the
-/// trigrams of a deleted title until a merge.
 fn v15_database(dir: &Path) {
     drop(ActivityStore::load(dir).unwrap());
     let conn = Connection::open(dir.join(DB_FILE)).unwrap();
@@ -435,7 +418,6 @@ fn upgrading_from_v15_strips_stored_addresses_and_leaves_no_trace_in_the_file() 
             "{trace} was never stored, so the test proves nothing"
         );
     }
-    // `rize` does not migrate: it refuses the older database and leaves it as it was.
     let error = crate::state::AppState::open_existing(&dir).err().unwrap();
     assert_eq!(error.code, crate::protocol::code::INCOMPATIBLE);
     assert!(holds(&file_bytes(&dir), "hunter2secret"));
@@ -494,13 +476,10 @@ fn upgrading_from_v15_strips_stored_addresses_and_leaves_no_trace_in_the_file() 
                 0,
                 "Plain"
             ),
-            // Stripped by the migration (`migrations::strip_urls_tests`), then erased whole:
-            // a private window this long closed is past the backstop when the store loads.
             row(4, None, None, 1, crate::capture::PRIVATE_TITLE),
             row(5, None, None, 0, "main.rs"),
         ]
     );
-    // Search still finds what it should, and only that.
     assert_eq!(
         count(
             &store,

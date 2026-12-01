@@ -29,8 +29,6 @@ export function KebabMenu({ label, entries, className }: KebabMenuProps) {
   }, []);
   useDismiss(open, ref, close);
 
-  // Near the bottom of the window the menu opens upward instead of past the
-  // edge, measured before paint so it never flickers.
   const menuRef = useRef<HTMLDivElement>(null);
   const [above, setAbove] = useState(false);
   useLayoutEffect(() => {

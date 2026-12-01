@@ -1,7 +1,3 @@
-//! The session's undo history. Each user change to time entries is one `Command` in a savepoint:
-//! `Edit` (before/after rows), `Split`/`Merge` (inverse depends on time), `Deletion`. Structural
-//! removals never soft-delete (it would blank tracked time): the entry is stashed for redo.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::{params, params_from_iter, types::Value, Connection, OptionalExtension};
@@ -205,9 +201,6 @@ pub(super) struct Edit {
     entries: Vec<Change>,
     handovers: Vec<Handover>,
     outcomes: Vec<(String, Option<String>, Option<String>)>,
-    /// What the last undo or redo of this change took from other entries to
-    /// give its own minutes back: a freed stretch may have been filled since
-    /// (capture rebuilds it into a new entry). The next step gives it back first.
     taken: Option<Box<Edit>>,
 }
 
@@ -286,8 +279,6 @@ impl Journal {
     }
 }
 
-/// `id` has just become live again: a newer live session with nothing between them is folded
-/// into it, otherwise `id` is closed. Returns whether `id` is still live.
 fn settle_live(conn: &Connection, id: &str, now: u64) -> Result<bool, String> {
     let newer: Option<(String, i64, i64)> = conn
         .query_row(
@@ -376,8 +367,6 @@ impl Edit {
             let touched: Vec<usize> = (1..COLUMNS.len())
                 .filter(|&i| from.0[i] != to.0[i])
                 .collect();
-            // An approved entry may only leave approval (undoing an Accept);
-            // any other change to it waits for an unapprove.
             if current.approved() && !(touched.contains(&STATUS) && !to.approved()) {
                 return Err(LOCKED.to_string());
             }
@@ -415,9 +404,6 @@ impl Edit {
                 change.stash = Some(Stash::take(conn, &change.id)?);
             }
         }
-        // Capture may have carried on in a newer live session since: an entry
-        // that comes back live joins it, or, when something sits between them,
-        // stays closed. Never two live sessions.
         for change in &mut self.entries {
             let (from, to) = Self::direction(change, undo);
             let (Some(from), Some(to)) = (from, to) else {
@@ -439,8 +425,6 @@ impl Edit {
             } else {
                 (before, after)
             };
-            // Learning feedback only: a suggestion the AI has since replaced
-            // keeps its newer outcome.
             conn.execute(
                 "UPDATE suggestions SET outcome = ?1, updated_at = ?2 WHERE id = ?3 AND outcome IS ?4;",
                 params![to, now as i64, id, from],
@@ -489,9 +473,6 @@ pub(super) struct Split {
 
 type MergeOutcome = (TimeEntry, Stash, Vec<i64>, Vec<i64>, Option<Edit>);
 
-/// A merge: `primary` absorbed `secondary`. The secondary's segments are
-/// remembered by id rather than by where they sit in time, because overlapping
-/// entries interleave in time.
 pub(super) struct Merge {
     primary: String,
     secondary: String,
@@ -514,7 +495,6 @@ impl ActivityStore {
         }
     }
 
-    /// Runs `op` in a savepoint: on error every write and the capture state (`current`) roll back.
     pub(super) fn atomically<T>(
         &mut self,
         op: impl FnOnce(&mut Self) -> Result<T, String>,
@@ -542,8 +522,6 @@ impl ActivityStore {
         }
     }
 
-    /// Runs a change as one undoable `Edit` called `label`. `ids` must name every entry `op`
-    /// touches itself; entries it claims minutes from are recorded as it goes.
     pub(super) fn edit<T>(
         &mut self,
         label: &'static str,
@@ -681,8 +659,6 @@ impl ActivityStore {
                 Vec::new()
             }
             Command::Edit(edit) => {
-                // Applied to a copy, so a step that fails leaves the command
-                // as it was along with the database.
                 let mut stepped = edit.clone();
                 if let Some(taken) = stepped.taken.as_mut() {
                     taken.apply(&self.conn, true, now)?;
@@ -769,8 +745,6 @@ impl ActivityStore {
                 claims.push((&change.id, gained));
             }
         }
-        // Each entry claims for itself, so an entry the same edit trimmed that
-        // the live session has since grown back into gives that up too.
         self.journal = Some(Journal::default());
         let mut claimed = Ok(());
         for (id, ranges) in &claims {
@@ -810,9 +784,6 @@ impl ActivityStore {
         Ok(pairs)
     }
 
-    /// The last word of undo and redo: no two entries share time they did not share before.
-    /// A restored entry (`winners`) keeps contested time and the other gives it up (or the step is
-    /// refused when approved).
     fn settle_overlaps(
         &mut self,
         before: &BTreeSet<(String, String)>,
@@ -885,7 +856,6 @@ impl ActivityStore {
             return Err(LOCKED.to_string());
         }
         let live = entry.status == "building";
-        // A live entry's stored end trails the clock by up to a rebuild.
         let end = if live {
             entry.ended_at.max(now)
         } else {
@@ -923,8 +893,6 @@ impl ActivityStore {
                         params![second, now as i64, id],
                     )
                     .map_err(|e| e.to_string())?;
-                // Both halves are the same work: the second inherits the
-                // suggestions, so it is not classified all over again.
                 self.copy_suggestions(id, second)?;
             }
         }
@@ -971,8 +939,6 @@ impl ActivityStore {
         if first.approved() || second.approved() {
             return Err(LOCKED.to_string());
         }
-        // The second half may start later than the cut when the cut fell in
-        // a gap; anything else means the halves were resized since.
         if first.int(ENDED) != split.at || second.int(STARTED) < split.at {
             return Err(CONFLICT.to_string());
         }
@@ -982,8 +948,6 @@ impl ActivityStore {
                 params![split.original, split.second],
             )
             .map_err(|e| e.to_string())?;
-        // A live second half has kept recording: the rejoined entry keeps
-        // that time.
         let ended = split.before.int(ENDED).max(second.int(ENDED));
         self.conn
             .execute(
@@ -1004,9 +968,6 @@ impl ActivityStore {
         Ok(())
     }
 
-    /// Merges `secondary_id` into the adjacent `primary_id`, which keeps its
-    /// id and fields. Merging into the live session keeps it recording when
-    /// both are captured sessions; otherwise the live one closes now.
     pub fn merge_time_entries(
         &mut self,
         primary_id: &str,
@@ -1077,9 +1038,6 @@ impl ActivityStore {
         if primary.status == "approved" || secondary.status == "approved" {
             return Err(LOCKED.to_string());
         }
-        // Only a neighbour merges: one that overlaps, touches, or misses by
-        // at most MERGE_GAP_MS, on one local day. The merge spans both
-        // entries, so that gap becomes tracked time and an overlap is absorbed.
         if merge_gap(&primary, &secondary).is_none() {
             return Err(
                 "Time entries can only merge with a neighbouring entry on the same day: they must overlap, touch, or sit no more than five minutes apart".to_string(),
@@ -1087,8 +1045,6 @@ impl ActivityStore {
         }
 
         let live = primary.status == "building" || secondary.status == "building";
-        // A captured session can take in its neighbour and keep recording; a
-        // hand-made entry cannot be rebuilt, so the live session closes now instead and recording carries on in a new one.
         let keep_live = live && primary.source == "auto" && secondary.source == "auto";
         let started_at = primary.started_at.min(secondary.started_at);
         let mut ended_at = primary.ended_at.max(secondary.ended_at);
@@ -1103,15 +1059,10 @@ impl ActivityStore {
             primary.status.as_str()
         };
 
-        // The merge spans both entries, so it owns the gap between them; any
-        // other entry in that gap gives the minutes up.
         let own = |entry: &TimeEntry| (entry.started_at, entry.ended_at);
         let gained = super::claim::gained(&[own(&primary), own(&secondary)], started_at, ended_at);
         self.claim(&[primary_id, secondary_id], &gained, now)?;
 
-        // Activity an earlier edit left linked to an entry from outside the
-        // time it now covers is not part of the merged entry: left linked,
-        // rebuilding the live merged entry would stretch it back over it.
         for id in [primary_id, secondary_id] {
             self.note_segments_of(id)?;
         }
@@ -1176,8 +1127,6 @@ impl ActivityStore {
                 )
                 .map_err(|e| e.to_string())?;
         }
-        // Activity nobody owned before the merge, which the rebuilt merged
-        // entry took in since (it covered the time), is nobody's again.
         let kept: Vec<String> = merge.kept.iter().map(i64::to_string).collect();
         self.conn
             .execute(
@@ -1194,8 +1143,6 @@ impl ActivityStore {
             )
             .map_err(|e| e.to_string())?;
         if merge.secondary_live {
-            // Capture kept writing into the merged entry; the live half takes
-            // back what it recorded since.
             self.conn
                 .execute(
                     "UPDATE segments SET entry_id = ?1 WHERE entry_id = ?2 AND started_at >= ?3;",
@@ -1203,9 +1150,6 @@ impl ActivityStore {
                 )
                 .map_err(|e| e.to_string())?;
         }
-        // Whichever half was live gets the time recorded since the merge, if
-        // the merged entry kept recording. One the merge closed has nothing
-        // recorded into it, and its end is the other half's.
         let recorded = current.int(ENDED);
         let primary_end = if merge.before.building() && current.building() {
             merge.before.int(ENDED).max(recorded)
@@ -1236,8 +1180,6 @@ impl ActivityStore {
                 params![recorded as i64, now as i64, merge.secondary],
             )
             .map_err(|e| e.to_string())?;
-        // Capture may have carried on in a newer live session since the merge
-        // closed a half that was live: it joins that session, or stays closed.
         for id in [&merge.primary, &merge.secondary] {
             let live: bool = self
                 .conn
@@ -1254,8 +1196,6 @@ impl ActivityStore {
         Ok(())
     }
 
-    /// Cuts every segment of `entry_id` running across `at`, giving the later piece to `owner` (or
-    /// no entry).
     pub(super) fn cut_segments(
         &mut self,
         entry_id: &str,
@@ -1334,8 +1274,6 @@ impl ActivityStore {
         Ok(piece)
     }
 
-    /// Gives a closed entry with a template description the one the builder
-    /// would have: a live session is only "Untitled session" until it closes.
     pub(super) fn describe_closed(&self, id: &str) -> Result<(), String> {
         let entry = self.time_entry(id)?;
         if entry.status == "building" || entry.description_origin != "template" {

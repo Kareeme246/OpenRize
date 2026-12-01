@@ -7,7 +7,6 @@ export type OnboardingStep =
   | "waiting"
   | "granted"
   | "notWorking"
-  /** Allowed while this copy ran, and only a restart makes it work. */
   | "relaunch";
 
 export interface OnboardingInput {
@@ -16,10 +15,6 @@ export interface OnboardingInput {
   accessibility: AccessibilityState | null;
 }
 
-/**
- * Opens only while Accessibility is off, then follows the state until
- * dismissed; a needed restart hides the relaunch screen (`relaunchModalOpen`).
- */
 export function onboardingStep({
   needed,
   shown,

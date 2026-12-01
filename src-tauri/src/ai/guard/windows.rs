@@ -1,6 +1,3 @@
-//! A Job Object with kill-on-close: the OS ends the server when the app's last handle to the job
-//! closes, including when the app is killed or crashes.
-
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::process::{Child, Command};
@@ -16,7 +13,6 @@ use windows::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_W
 
 pub struct LifetimeGuard(HANDLE);
 
-// A job handle is valid from any thread.
 unsafe impl Send for LifetimeGuard {}
 
 impl Drop for LifetimeGuard {

@@ -1,19 +1,11 @@
-//! Invoice arithmetic. Every amount is integer USD cents; quantities are
-//! integer hundredths (150 = 1.50 hours). Nothing here touches floating point,
-//! so a document's printed quantity x rate always equals its printed amount.
-
 use chrono::{Datelike, Duration, NaiveDate};
 
 const MS_PER_HOUR: i64 = 3_600_000;
 
-/// The largest rate (USD 10,000,000.00) and quantity (10,000,000.00) a line
-/// accepts; keeps every product and sum far inside `i64`.
 pub const MAX_RATE_CENTS: i64 = 1_000_000_000;
 pub const MAX_QUANTITY_HUNDREDTHS: i64 = 1_000_000_000;
 pub const MAX_AMOUNT_CENTS: i64 = 99_999_999_999;
 
-/// A tracked duration as billable hundredths of an hour, rounded to nearest
-/// (36 s granularity) with a floor of one hundredth so no entry bills zero.
 pub fn hours_hundredths(duration_ms: i64) -> i64 {
     let rounded = (duration_ms * 100 + MS_PER_HOUR / 2) / MS_PER_HOUR;
     rounded.max(1)
@@ -117,9 +109,7 @@ mod tests {
     #[test]
     fn line_amounts_round_half_up_at_the_line() {
         assert_eq!(line_amount_cents(150, 10_000).unwrap(), 15_000);
-        // 0.33 h x $199.95 = $65.9835 -> $65.98
         assert_eq!(line_amount_cents(33, 19_995).unwrap(), 6_598);
-        // 0.01 h x $0.50 = 0.005 -> half-up to one cent
         assert_eq!(line_amount_cents(1, 50).unwrap(), 1);
         assert_eq!(line_amount_cents(100, 0).unwrap(), 0);
         assert!(line_amount_cents(0, 100).is_err());
@@ -133,7 +123,7 @@ mod tests {
     fn tracked_time_bills_in_hundredths_of_an_hour() {
         assert_eq!(hours_hundredths(3_600_000), 100);
         assert_eq!(hours_hundredths(5_400_000), 150);
-        assert_eq!(hours_hundredths(1_000_000), 28); // 16m40s = 0.2777h
+        assert_eq!(hours_hundredths(1_000_000), 28);
         assert_eq!(hours_hundredths(1), 1);
     }
 

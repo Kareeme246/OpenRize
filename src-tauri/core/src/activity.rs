@@ -14,7 +14,6 @@ use crate::timers::now_epoch_ms;
 
 pub const SAMPLE_SECS: u64 = 1;
 pub const APP_SWITCH_GRACE_MS: u64 = 20_000;
-/// How long after a segment opens a browser may still report its window as private (reports lag).
 const LATE_PRIVATE_MS: u64 = 15_000;
 pub const DEFAULT_IDLE_THRESHOLD_MS: u64 = 5 * 60 * 1000;
 pub const DB_FILE: &str = crate::paths::DATABASE_FILE;
@@ -29,8 +28,6 @@ pub const KIND_BREAK: &str = "break";
 
 pub const IDLE_LABEL: &str = "Idle";
 
-/// Max gap between entries that still merge (capture stops/starts either side of a switch). Mirrors
-/// `MERGE_GAP_MS` in `src/lib/merge.ts`.
 pub const MERGE_GAP_MS: u64 = 300_000;
 
 fn same_local_day(left: u64, right: u64) -> bool {
@@ -44,9 +41,6 @@ fn same_local_day(left: u64, right: u64) -> bool {
     day(left) == day(right)
 }
 
-/// The untracked time between two neighbouring entries, or `None`. Overlapping entries are
-/// neighbours with no gap; otherwise at most `MERGE_GAP_MS`, and both must be on one local day. The
-/// merge claims exactly this gap.
 pub fn merge_gap(entry: &TimeEntry, other: &TimeEntry) -> Option<u64> {
     let (gap, near, far) = if other.started_at >= entry.ended_at {
         (
@@ -61,8 +55,6 @@ pub fn merge_gap(entry: &TimeEntry, other: &TimeEntry) -> Option<u64> {
             entry.started_at,
         )
     } else {
-        // The span's last instant is the one before its end, so a span that
-        // stops exactly at midnight still belongs to the day before.
         let start = entry.started_at.min(other.started_at);
         let last = entry.ended_at.max(other.ended_at).saturating_sub(1);
         return same_local_day(start, last.max(start)).then_some(0);
@@ -98,13 +90,10 @@ fn ensure_no_approved_overlap(
     Ok(())
 }
 
-/// How long a statement waits on another connection's write lock (the AI worker reads on its own).
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub const REBUILD_WINDOW_MS: u64 = ONE_DAY_MS;
 
-/// How long a deleted entry stays in the database, hidden, so undo can bring it back. The undo
-/// history is kept in memory only, so a restart ends the window early (`from_conn`).
 pub const DELETED_ENTRY_GRACE_MS: u64 = ONE_DAY_MS;
 
 pub use crate::models::ActivitySegment;
@@ -246,13 +235,6 @@ mod retention;
 #[cfg(test)]
 mod split_regressions;
 
-/// What else goes with history older than `?1`, each statement touching nothing on a second run:
-/// - the feature text (titles, domains) and vector the AI kept per entry, its few-shot examples;
-/// - the "Why" of a suggestion, which quotes what was on screen. The verdict and confidence
-///   stay: calibration and the AI metrics count them and they hold no detail;
-/// - event payloads, which hold a description before and after an edit (an undo's only names
-///   the action);
-/// - apps and sites not seen since, unless a default or an exclusion was set on them.
 const PURGE_DERIVED: [&str; 5] = [
     "DELETE FROM breaks WHERE created_at < ?1",
     "DELETE FROM entry_embeddings
@@ -268,9 +250,6 @@ const PURGE_DERIVED: [&str; 5] = [
        AND default_category_id IS NULL AND default_project_id IS NULL",
 ];
 
-/// Removes for good the entries deleted before `before`, with their suggestions, jobs, vectors
-/// and events. Deleting an entry only hides it, so that undo can restore it; once that window
-/// has closed nothing of it is kept, and an undo that comes later reports a conflict.
 fn purge_deleted_entries(conn: &Connection, before: u64) -> Result<(), String> {
     const GONE: &str = "SELECT id FROM time_entries WHERE deleted_at < ?1 AND invoice_id IS NULL";
     let before = before.min(i64::MAX as u64) as i64;
@@ -358,10 +337,8 @@ impl ActivityStore {
 
         let before = conn.total_changes();
         crate::migrations::run_migrations(&mut conn).map_err(|error| error.to_string())?;
-        // No undo history survives a restart, so nothing can restore these any more.
         purge_deleted_entries(&conn, u64::MAX)?;
         if conn.total_changes() != before {
-            // A migration that erases stored detail must not leave it in the log.
             redact::scrub_wal(&conn);
         }
 
@@ -479,8 +456,6 @@ impl ActivityStore {
             self.watched_at_ms = Some(now);
         }
         let sample = sample.map(WindowSample::for_storage);
-        // Display-awake counts as the user being there (watching video gives no input), riding out
-        // brief assertion drops, but it never ends a break: only input does.
         let idle_ms = match (&self.current, self.watched_at_ms) {
             (Some(current), Some(watched_at)) if current.kind == KIND_ACTIVITY => {
                 idle_ms.min(now.saturating_sub(watched_at))
@@ -491,8 +466,6 @@ impl ActivityStore {
 
         if !self.capture_enabled {
             self.pending_switch = None;
-            // Explicit breaks are a user action, not automatic capture. Keep
-            // their segment alive even when the tracker was paused at Start.
             if self.current.as_ref().is_some_and(|current| {
                 current.kind == KIND_BREAK && current.label.as_deref() != Some(IDLE_LABEL)
             }) {
@@ -518,8 +491,6 @@ impl ActivityStore {
             return Ok(false);
         }
 
-        // An excluded app must take effect immediately: never attributed to the previous app or
-        // billed.
         if let Some(ref sample) = sample {
             if self.is_sample_excluded(sample) {
                 self.pending_switch = None;
@@ -583,8 +554,6 @@ impl ActivityStore {
                     if kind != KIND_ACTIVITY {
                         return Ok(false);
                     }
-                    // The break began at the last input, not when the
-                    // threshold was crossed; the time in between was idle.
                     let started_at = self.current.as_ref().map_or(now, |cur| cur.started_at);
                     let idle_since = now.saturating_sub(idle_ms).max(started_at);
                     self.close_current(idle_since)?;
@@ -640,9 +609,6 @@ impl ActivityStore {
                         if same_app {
                             self.pending_switch = None;
 
-                            // A window's privacy can arrive late (the browser answers late): the
-                            // segment opened as normal is then the same window, so it is marked
-                            // private.
                             let (url, private) = if sample.private
                                 && !private
                                 && self.current.as_ref().is_some_and(|cur| {
@@ -760,8 +726,6 @@ impl ActivityStore {
         self.close_current(now)
     }
 
-    /// Nobody is at the Mac (`capture::user_is_away`): end the segment now, not at the last input,
-    /// and treat the time as idle.
     pub fn tick_away(&mut self, now: u64) -> Result<bool, String> {
         self.pending_switch = None;
         let closed = if self
@@ -825,11 +789,6 @@ impl ActivityStore {
         Ok(())
     }
 
-    /// The hourly sweep. Whatever `days` is, it erases private-window detail that is due and
-    /// entries deleted more than [`DELETED_ENTRY_GRACE_MS`] ago. With "Keep activity until" set
-    /// (`days` > 0) it also removes the captured history older than that and what was derived
-    /// from it. Time entries themselves stay, with their descriptions: they are the timesheet
-    /// and what invoices are built from. Returns the segments removed.
     pub fn purge_older_than(&mut self, days: u32, now: u64) -> Result<u64, String> {
         redact::redact_private_detail(&self.conn, now)?;
         let before = self.conn.total_changes();
@@ -918,9 +877,6 @@ impl ActivityStore {
 
         let segment_id = self.conn.last_insert_rowid();
 
-        // Browser tabs are tracked per domain (priority over bundle id); a failed apps upsert must
-        // not stop the segment being recorded. A private window is recorded as the browser so no
-        // private domain lands in the apps list.
         if kind == KIND_ACTIVITY {
             let domain = domain.filter(|_| !private);
             let identifier = domain.unwrap_or(bundle_id.unwrap_or(app));
@@ -962,8 +918,6 @@ impl ActivityStore {
                 params![current.id],
             )
             .map_err(|error| error.to_string())?;
-        // Opened as a normal window, it listed its site; a site first seen by this very
-        // segment is known only from the private window.
         self.conn
             .execute(
                 "DELETE FROM apps WHERE kind = 'site' AND identifier = ?1 AND first_seen = ?2",
@@ -1102,8 +1056,6 @@ impl ActivityStore {
         self.delete_undoable(&[], Some(id), None, now)
     }
 
-    /// Removes a category: archived if any time entry uses it (approved entries are frozen and
-    /// reports group by it), else deleted (undoably).
     pub fn remove_category(&mut self, id: &str, now: u64) -> Result<CategoryRemoval, String> {
         if self.category_is_used(id)? {
             let patch = UpdateCategory {
@@ -1145,8 +1097,6 @@ impl ActivityStore {
             .map_err(|e| e.to_string())
     }
 
-    /// Puts `ids` first, in that order (order decides the review panel's number keys), then the
-    /// rest.
     pub fn reorder_categories(&mut self, ids: &[String], now: u64) -> Result<(), String> {
         let current = self.list_categories()?;
         if let Some(missing) = ids.iter().find(|id| !current.iter().any(|c| &c.id == *id)) {
@@ -1302,8 +1252,6 @@ impl ActivityStore {
         if let Some(client_id) = patch.client_id {
             let client_id = client_id.filter(|value| !value.is_empty());
             if client_id != proj.client_id {
-                // An invoice bills a client; moving invoiced time to another
-                // one would change what was already sent.
                 let invoiced: bool = self
                     .conn
                     .query_row(
@@ -1527,8 +1475,6 @@ impl ActivityStore {
         Ok(client)
     }
 
-    /// Soft-deletes a client and detaches its projects. Refused when it has invoices (they bill
-    /// it): archive instead.
     pub fn delete_client(&mut self, id: &str, now: u64) -> Result<(), String> {
         let client = self.get_client(id)?;
         let tx = self.conn.transaction().map_err(|e| e.to_string())?;
@@ -1784,8 +1730,6 @@ impl ActivityStore {
         patch: UpdateTimeEntry,
         now: u64,
     ) -> Result<Vec<TimeEntry>, String> {
-        // Entries given the same times would each claim the minutes the
-        // others just claimed, and the last would swallow the rest.
         if ids.len() > 1 && (patch.started_at.is_some() || patch.ended_at.is_some()) {
             return Err("Set the start or end of one entry at a time.".to_string());
         }
@@ -1848,16 +1792,12 @@ impl ActivityStore {
             entry.billable = b;
         }
         let was_live = entry.status == "building";
-        // Setting the live session's times says when it really ran: it
-        // closes there, and capture carries on in a new session.
         if was_live && (patch.started_at.is_some() || patch.ended_at.is_some()) {
             entry.status = "pending".to_string();
         }
         if entry.ended_at <= entry.started_at {
             return Err("Entry end must be after its start".to_string());
         }
-        // The edit wins the minutes it gains; minutes the entry already held
-        // are not in dispute, so an overlap that was there before is left be.
         if patch.started_at.is_some() || patch.ended_at.is_some() {
             let gained = claim::gained(&[held], entry.started_at, entry.ended_at);
             self.claim(&[id], &gained, now)?;
@@ -1881,8 +1821,6 @@ impl ActivityStore {
             ],
         ).map_err(|e| e.to_string())?;
 
-        // Re-categorizing an already approved entry is a correction: the suggestion becomes
-        // `changed`.
         crate::ai::store::record_edit(
             &self.conn,
             id,
@@ -2148,9 +2086,6 @@ impl ActivityStore {
         self.list_time_entries(start_ms, end_ms)
     }
 
-    /// Re-runs the entry builder over the range. Only the open (`building`) entry is re-segmented;
-    /// closed entries are frozen. Returns whether anything a view shows changed, as opposed to the
-    /// open entry merely growing.
     pub fn rebuild_range(&mut self, start_ms: u64, end_ms: u64, now: u64) -> Result<bool, String> {
         use crate::entry_builder::{build_entries, BuiltTimeEntry, EntrySettings, SegmentInput};
 
@@ -2186,9 +2121,6 @@ impl ActivityStore {
                 .map_err(|e| e.to_string())?
         };
 
-        // Every entry touching the range, deleted ones included (their time stays unassigned), plus
-        // any owning a segment in it: those segments are theirs, not free to build into a new
-        // session.
         let existing: Vec<TimeEntry> = {
             let mut stmt = tx
                 .prepare(
@@ -2261,7 +2193,6 @@ impl ActivityStore {
                 ],
             )
             .map_err(|e| e.to_string())?;
-            // Only newly linked segments: a long session is rebuilt often.
             for segment_id in &entry.segment_ids {
                 if linked.get(segment_id) == Some(&Some(entry.id.as_str())) {
                     continue;
@@ -2280,9 +2211,6 @@ impl ActivityStore {
             }
         }
 
-        // An open entry whose segments all moved elsewhere no longer exists.
-        // It goes for good: marking it deleted would leave a tombstone that
-        // keeps its span empty, and that span is still tracked time.
         for stale in existing
             .iter()
             .filter(|e| is_open(e) && !kept.contains(&e.id))
@@ -2298,8 +2226,6 @@ impl ActivityStore {
         Ok(changed)
     }
 
-    /// Capture may still be writing a segment of a session the user closed; what it records past
-    /// that entry's end belongs to the next session, so the segment is cut there.
     fn release_live_tail(&mut self, now: u64) -> Result<(), String> {
         let Some(current) = self.current.as_ref() else {
             return Ok(());
@@ -2332,9 +2258,6 @@ impl ActivityStore {
             .map(|_| ())
     }
 
-    /// Same for a segment no entry owns that began inside a closed entry's time (e.g. a hand-made
-    /// entry dragged over the live session): once the clock passes its end, recording continues in
-    /// a new session.
     fn release_unowned_tail(&mut self, now: u64) -> Result<(), String> {
         let Some(current) = self.current.as_ref() else {
             return Ok(());
@@ -2360,8 +2283,6 @@ impl ActivityStore {
         }
     }
 
-    /// The live session never records into time another entry holds: when the clock reaches a
-    /// closed entry dragged out past now, the live session is cut where that entry begins.
     fn fence_live_session(&mut self, now: u64) -> Result<(), String> {
         let fences: Vec<(String, i64)> = {
             let mut statement = self
@@ -2780,8 +2701,6 @@ mod tests {
 
         store.delete_time_entry(&code_entry.id, 26_000).unwrap();
 
-        // Its segments go with it, the one capture was writing included:
-        // capture must not keep writing into a deleted row.
         let remaining = store.snapshot(0, 26_000).unwrap();
         assert!(remaining.segments.is_empty());
         store.tick(sample("Slack", "#general"), 0, 27_000).unwrap();
@@ -2828,8 +2747,6 @@ mod tests {
         store.set_idle_threshold_ms(60_000).unwrap();
         store.tick(sample("Code", "main.rs"), 0, 1_000).unwrap();
 
-        // Locked 5s after the last input: the segment ends at the lock, not
-        // backdated to the input, and a background wake keeps it a break.
         assert!(store.tick_away(10_000).unwrap());
         assert!(!store.tick_away(11_000).unwrap());
         let snapshot = store.snapshot(0, 11_000).unwrap();
@@ -2981,8 +2898,6 @@ mod tests {
 
     #[test]
     fn a_video_does_not_end_an_idle_break() {
-        // Autoplay after the user left must not bring them back: only input
-        // ends a break.
         let mut store = store();
         watch_zen(&mut store, (0, 10 * MIN), &[0], |_| false);
         watch_zen(&mut store, (10 * MIN, 20 * MIN), &[0], |_| true);

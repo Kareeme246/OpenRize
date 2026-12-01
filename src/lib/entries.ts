@@ -1,8 +1,3 @@
-/**
- * How an entry reads in every view: one state machine for Calendar blocks, My
- * Timesheet tabs, and Time Entries rows.
- */
-
 import { entryConfidence, PREFILL } from "./confidence";
 import type { Category, TimeEntry } from "./types";
 
@@ -36,14 +31,10 @@ export function confidenceOf(entry: TimeEntry): number | undefined {
   );
 }
 
-/** The core's refusal text, kept in step with `LOCKED` in activity.rs. */
+// See docs/adr/0024-approval-freeze.md
 export const LOCKED_HINT =
   "Approved entries are locked. Unapprove to change them.";
 
-/**
- * Approved entries are frozen: the core refuses all but unapprove, so views
- * disable their controls.
- */
 export function isLocked(entry: TimeEntry): boolean {
   return entry.status === "approved";
 }
@@ -117,7 +108,6 @@ export function workDuration(
   );
 }
 
-/** Keyboard shortcuts stand down while the user types in a field. */
 export function isTyping(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null;
   return (
@@ -128,10 +118,6 @@ export function isTyping(target: EventTarget | null): boolean {
   );
 }
 
-/**
- * Splits at the app switch nearest the middle, else the midpoint; for the live
- * entry, the middle of what it has recorded.
- */
 export function splitPoint(
   entry: TimeEntry,
   segments: { app: string; startedAt: number }[],

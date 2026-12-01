@@ -1,7 +1,3 @@
-//! Windows: removes the native caption and puts a small native child window over the page's
-//! maximize button to answer `WM_NCHITTEST` with `HTMAXBUTTON` (WebView2's child windows hide the
-//! top-level procedure from the system), and reports [`EVENT_MAXIMIZE_BUTTON`] to the page.
-
 use std::cell::Cell;
 use std::sync::Once;
 
@@ -33,8 +29,6 @@ const CLASS_NAME: PCWSTR = w!("OPENRIZE_MAXIMIZE_BUTTON");
 
 static REGISTER_CLASS: Once = Once::new();
 
-/// Removes the native caption but keeps tao's shadow and resize edges; Windows 11 only
-/// rounds an undecorated window's corners when asked.
 pub fn prepare(window: &WebviewWindow) {
     if let Err(error) = window.set_decorations(false) {
         eprintln!("could not remove the native caption: {error}");
@@ -95,8 +89,6 @@ pub fn place_maximize_button(window: &WebviewWindow, rect: Option<ButtonRect>) {
     }
 }
 
-/// Opens the system window menu at the pointer and runs what is chosen. WebView2's own menu
-/// shows Restore on a window that is not maximized, so the real state is asked for here.
 pub fn show_system_menu(window: &WebviewWindow) {
     let Ok(hwnd) = window.hwnd() else {
         return;
@@ -128,8 +120,6 @@ pub fn show_system_menu(window: &WebviewWindow) {
         if GetCursorPos(&mut point).is_err() {
             return;
         }
-        // A menu is dismissed by a click elsewhere only if its window is the
-        // foreground one.
         let _ = SetForegroundWindow(hwnd);
         let chosen = TrackPopupMenu(
             menu,
@@ -151,8 +141,6 @@ pub fn show_system_menu(window: &WebviewWindow) {
     }
 }
 
-/// What the overlay's window procedure knows; owned by the window and freed
-/// with it. `Cell`s because emitting can pump messages back into the procedure.
 struct Overlay {
     app: AppHandle,
     hovered: Cell<bool>,
@@ -211,7 +199,6 @@ fn create_overlay(parent: HWND, app: &AppHandle) -> Option<HWND> {
             Some(state.cast_const().cast()),
         );
         if created.is_err() {
-            // The window never took ownership, so nothing else will free it.
             drop(Box::from_raw(state));
         }
         created.ok()
@@ -242,8 +229,6 @@ unsafe extern "system" fn overlay_proc(
     };
 
     match msg {
-        // The whole point: the system takes this answer as "the pointer is on
-        // the maximize button" and raises the snap flyout.
         WM_NCHITTEST => return LRESULT(HTMAXBUTTON as isize),
         WM_NCMOUSEMOVE => {
             if !state.tracking.get() {
@@ -261,8 +246,6 @@ unsafe extern "system" fn overlay_proc(
             if !state.hovered.replace(true) {
                 state.report();
             }
-            // The default procedure is how the system learns the pointer is on
-            // the maximize button, so it must see this message as well.
         }
         WM_NCMOUSELEAVE => {
             state.tracking.set(false);

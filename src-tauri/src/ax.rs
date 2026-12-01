@@ -1,6 +1,3 @@
-//! The Accessibility (AXUIElement) calls both capture and the permission
-//! probe make, declared once so their signatures cannot drift apart.
-
 use core_foundation_sys::base::CFTypeRef;
 use core_foundation_sys::dictionary::CFDictionaryRef;
 use core_foundation_sys::string::CFStringRef;
@@ -12,7 +9,6 @@ pub type AXUIElementRef = *mut __AXUIElement;
 
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
-    /// The key whose `true` value makes the trust check show the system prompt.
     #[allow(non_upper_case_globals)]
     pub static kAXTrustedCheckOptionPrompt: CFStringRef;
     pub fn AXIsProcessTrusted() -> bool;

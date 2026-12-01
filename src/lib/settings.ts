@@ -1,8 +1,3 @@
-/**
- * User preferences, mirroring `Settings` in src-tauri/src/settings.rs. The
- * accent palette here is the one place accent colours are defined.
- */
-
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { EXPECTS_ON_DEVICE_ML, SYNCS_WINDOW_THEME } from "./platform";
 
@@ -71,10 +66,6 @@ function minutesOf(clock: string): number | undefined {
   return hours * 60 + minutes;
 }
 
-/**
- * A day's tracking window in minutes after midnight, or null; `end` below
- * `start` runs past midnight.
- */
 function dayWindow(
   th: TrackingHours,
   date: Date,
@@ -140,7 +131,6 @@ export interface ScheduledBreak {
   enabled: boolean;
 }
 
-/** Interval reminders have no days: tracking hours decide when they fire. */
 export interface BreakSettings {
   enabled: boolean;
   workMinutes: number;
@@ -195,7 +185,6 @@ export type NotificationPlacement =
 
 export interface StopwatchReminder {
   enabled: boolean;
-  /** Current run length; accumulated time never counts. */
   afterMinutes: number;
 }
 
@@ -213,7 +202,6 @@ export interface Settings {
   autoAccept: boolean;
   autoAcceptPercent: number;
   aiCustomPrompt: string;
-  /** Expected work hours per week; a day's target is a fifth of it. */
   weeklyTargetHours: number;
   trackingHours: TrackingHours;
   breaks: BreakSettings;
@@ -323,10 +311,7 @@ export interface StoragePaths {
   databaseFile: string;
 }
 
-/**
- * Mirrors theme and shape for index.html's pre-paint script; keep key names in
- * sync with `appearance_init_script` in src-tauri/src/settings.rs.
- */
+// See docs/adr/0008-appearance-prepaint.md
 const THEME_HINT_KEY = "openrize.theme";
 const SHAPE_HINT_KEY = "openrize.shape";
 
@@ -339,10 +324,6 @@ export function resolveTheme(theme: Theme): "light" | "dark" {
 
 let windowTheme: Theme | null = null;
 
-/**
- * Makes OS-drawn window chrome follow the app theme; main window only,
- * cosmetic, so a failure is dropped and retried.
- */
 function syncWindowTheme(theme: Theme): void {
   if (!SYNCS_WINDOW_THEME || windowTheme === theme) return;
   const current = getCurrentWindow();
@@ -351,8 +332,6 @@ function syncWindowTheme(theme: Theme): void {
   current
     .setTheme(theme === "system" ? null : theme)
     .then(() => {
-      // The page's own idea of "system" was borrowed from the window while it
-      // was forced to the other scheme; look again now it is released.
       if (theme === "system" && windowTheme === "system") {
         const resolved = resolveTheme("system");
         document.documentElement.dataset.theme = resolved;
@@ -364,10 +343,6 @@ function syncWindowTheme(theme: Theme): void {
     });
 }
 
-/**
- * Theme is an attribute so app.css variable overrides apply; accent is inline
- * on `:root`, beating the `@theme` defaults.
- */
 export function applyAppearance(settings: Settings): void {
   const root = document.documentElement;
   const theme = resolveTheme(settings.theme);
@@ -375,9 +350,7 @@ export function applyAppearance(settings: Settings): void {
   try {
     localStorage.setItem(THEME_HINT_KEY, settings.theme);
     localStorage.setItem(SHAPE_HINT_KEY, settings.shape);
-  } catch {
-    // Storage can be unavailable; the hint only avoids a startup flash.
-  }
+  } catch {}
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
   root.dataset.shape = settings.shape;

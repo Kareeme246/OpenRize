@@ -1,7 +1,3 @@
-//! Local accounts, the app side. A switch is a restart: it writes a `Handoff`,
-//! pauses running work into [`SWITCH_PAUSED_KEY`] and calls `request_restart`.
-//! Nothing resumes by itself; the switch lasts at least [`SWITCH_MIN_MS`].
-
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -18,7 +14,6 @@ use crate::breaks::engine::{Source, SwitchedBreak};
 use crate::timers::now_epoch_ms;
 use crate::{breaks, commands, AppState, EVENT_ACCOUNTS_CHANGED};
 
-/// Minimum switch time, so the "Switching" screen is never a flash.
 pub const SWITCH_MIN_MS: u64 = 3_000;
 
 const SWITCH_PAUSED_KEY: &str = "switch_paused";
@@ -28,7 +23,6 @@ pub struct ActiveAccount {
     dir: PathBuf,
     id: Option<String>,
     missing: Mutex<Option<Account>>,
-    /// The launch finished moving No account's data into the account. Read once.
     just_adopted: AtomicBool,
 }
 
@@ -59,8 +53,6 @@ pub fn restore_window(app: &AppHandle, bounds: WindowBounds) {
     }
 }
 
-/// Position is the outer one and size the inner one, the pair `restore_window`
-/// sets. A maximized, full-screen or minimized window has no bounds to restore.
 fn main_window(app: &AppHandle) -> (bool, Option<WindowBounds>) {
     let Some(window) = app.get_webview_window("main") else {
         return (false, None);
@@ -105,9 +97,7 @@ pub struct AccountsState {
     pub current: Option<String>,
     pub accounts: Vec<AccountView>,
     pub missing: Option<Account>,
-    /// True once: the first read clears it.
     pub just_adopted: bool,
-    /// A newer release wrote the accounts; they can be seen but not changed.
     pub read_only: bool,
 }
 
@@ -211,15 +201,10 @@ fn restart_when_due(app: AppHandle, started: Instant, to: Option<String>, adopt:
             std::thread::sleep(rest);
         }
         if !adopt {
-            // Whatever was started during the wait (the tray, `rize`) pauses
-            // too, so nothing keeps counting against data the next account
-            // cannot see. A move pauses nothing: the work goes with its data.
             if let Err(error) = pause_for_switch(&app) {
                 eprintln!("could not pause the work before switching: {error}");
             }
         }
-        // The window may have moved while the screen was up. The handoff
-        // written when the switch was asked for still stands if this fails.
         if let Err(error) = write_handoff(&app, to.as_deref(), adopt) {
             eprintln!("could not update the handoff: {error}");
         }
@@ -260,8 +245,6 @@ pub fn switch_account(app: AppHandle, to: Option<String>) -> Result<(), String> 
     Ok(())
 }
 
-/// With `move_existing`, No account's data is renamed (not copied) into the new
-/// account as the next launch starts; only valid from No account.
 #[tauri::command]
 pub fn create_account(
     app: AppHandle,
@@ -291,7 +274,6 @@ pub fn create_account(
         .and_then(|()| accounts::set_current(&root, Some(&account.id)))
         .and_then(|()| write_handoff(&app, Some(&account.id), false));
     if let Err(error) = opened {
-        // Nothing opened it, so it would only be clutter.
         let _ = accounts::remove_entry(&root, &account.id);
         return Err(error);
     }
@@ -318,7 +300,6 @@ pub fn delete_account(app: AppHandle, id: String) -> Result<(), String> {
     }
     let dir = accounts::data_dir(&root, Some(&id));
     if dir.exists() {
-        // `rize` holds the folder's lock while it edits an account's data.
         match lock_stores(&dir, false).map_err(|error| error.to_string())? {
             Some(lock) => drop(lock),
             None => {
@@ -337,8 +318,6 @@ pub fn delete_account(app: AppHandle, id: String) -> Result<(), String> {
 fn move_to_trash(path: &Path) -> Result<(), String> {
     #[allow(unused_mut)]
     let mut context = trash::TrashContext::default();
-    // Finder, the default, asks for permission to control it and plays its
-    // sound; this one needs neither.
     #[cfg(target_os = "macos")]
     {
         use trash::macos::{DeleteMethod, TrashContextExtMacos};
@@ -462,7 +441,6 @@ pub fn pause_for_switch(app: &AppHandle) -> Result<(), String> {
         if ended.remaining_ms > 0 {
             paused.break_ = Some(RecordedBreak::from_ended(ended, now));
         } else {
-            // Over already: only its stopwatches are left to take up.
             paused
                 .stopwatches
                 .extend(ended.paused.into_iter().map(|(id, _)| id));
@@ -562,7 +540,6 @@ pub fn resume_paused(app: AppHandle) -> Result<(), String> {
     let Some(offer) = offer(&app)? else {
         return Ok(());
     };
-    // Cleared first: whatever happens below, it is not offered twice.
     write_record(&app, &Record::default())?;
     for stopwatch in &offer.stopwatches {
         let _ = commands::start_timer_by_id(&app, &stopwatch.id);
@@ -607,7 +584,6 @@ mod tests {
         });
         assert_eq!(record.at, 200);
         assert_eq!(record.stopwatches, ["t1", "t3"]);
-        // A break paused earlier is still offered; it keeps its own time.
         assert_eq!(record.break_.as_ref().map(|b| b.at), Some(100));
 
         record.merge(Record {
@@ -634,7 +610,6 @@ mod tests {
         let mut keys: Vec<&String> = value.as_object().unwrap().keys().collect();
         keys.sort();
         assert_eq!(keys, ["at", "break", "stopwatches"]);
-        // A record from before it had a break still reads.
         let older: Record = serde_json::from_str(r#"{"at": 1}"#).unwrap();
         assert!(older.is_empty());
     }

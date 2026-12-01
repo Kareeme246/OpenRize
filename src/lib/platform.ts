@@ -1,8 +1,3 @@
-/**
- * Platform conventions the UI follows; each is a `Record<Platform, T>`, so a
- * new platform is a type error until spelled out.
- */
-
 export type Platform = "macos" | "windows" | "linux";
 
 function detect(): Platform {
@@ -72,10 +67,6 @@ export const BAR_OPENS_WINDOW_MENU = byPlatform({
   linux: false,
 });
 
-/**
- * Whether the window's own theme follows the app's. It sets the scheme of
- * OS-drawn menus, so Windows keeps it even without a caption.
- */
 export const SYNCS_WINDOW_THEME = byPlatform({
   macos: false,
   windows: true,
@@ -100,7 +91,6 @@ export const HAS_PERMISSIONS = byPlatform({
   linux: false,
 });
 
-/** Windows has no per-process energy counter. */
 export const HAS_ENERGY_MONITOR = byPlatform({
   macos: true,
   windows: false,
@@ -150,10 +140,6 @@ export function hasPrimaryModifier(event: PrimaryModifierKeys): boolean {
   });
 }
 
-/**
- * Redo letter with the primary modifier alone: Ctrl+Y on Windows, Shift+Z only
- * on macOS.
- */
 export const REDO_KEY = byPlatform<string | undefined>({
   macos: undefined,
   windows: "y",

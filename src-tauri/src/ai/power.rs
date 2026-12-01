@@ -1,7 +1,3 @@
-//! When background retraining is allowed: idle, on AC power, and not in battery
-//! saver, so learning never costs battery or a stutter. "Retrain now" in
-//! Settings skips this gate.
-
 use std::time::Duration;
 
 pub const MIN_IDLE: Duration = Duration::from_secs(5 * 60);
@@ -17,7 +13,6 @@ impl Conditions {
     pub fn read() -> Self {
         Self {
             idle: Duration::from_millis(crate::activity::read_idle_ms()),
-            // A machine without a battery reports no battery power, so it counts as on AC.
             on_ac: !crate::energy::read_battery_info().on_battery,
             low_power: crate::energy::low_power_mode(),
         }

@@ -2,12 +2,6 @@ import * as RadixToast from "@radix-ui/react-toast";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { type Toast, type ToastTone, useToaster } from "../hooks/useToast";
 
-/**
- * Toast stack layout and motion; timers, swipe, focus and announcements are
- * Radix Toast's. Sits on z-40: above page menus (z-30), below pickers and
- * tooltips.
- */
-
 export type ToastCorner =
   | "top-left"
   | "top-right"
@@ -40,7 +34,6 @@ const SWIPE_PX = 60;
 
 const PILL_SEED_PX = 36;
 
-/** CSS `linear()` easing following a spring; `damping` below 1 overshoots. */
 function springEasing(damping: number, samples = 48): string {
   const stiffness = 10;
   const decay = damping * stiffness;
@@ -124,8 +117,6 @@ export function Toaster({
   const empty = shown.length === 0 && leaving.length === 0;
   const listRef = useRef<HTMLOListElement | null>(null);
 
-  // Radix portals toasts into the viewport, so React's enter/focus events never
-  // reach it; the DOM's do.
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list === null) return;
@@ -148,14 +139,11 @@ export function Toaster({
     };
   }, []);
 
-  // New toasts wait while the pointer is on the stack so nothing shifts under a
-  // click; keyboard focus gets them at once.
   useLayoutEffect(() => {
     hold(hovered);
   }, [hovered, hold]);
   useLayoutEffect(() => () => hold(false), [hold]);
 
-  // A stack that empties under the pointer never hears it leave.
   if (empty && (hovered || focused)) {
     setHovered(false);
     setFocused(false);
@@ -212,8 +200,6 @@ export function Toaster({
     dismiss(toast.id);
   };
 
-  // Placed before paint and anchored by its corner, so fanning out never moves
-  // it.
   const [insets, setInsets] = useState<Insets | null>(null);
   useLayoutEffect(() => {
     if (empty) return;
@@ -227,8 +213,6 @@ export function Toaster({
   }, [corner, empty]);
   const edgeGap = insets?.y ?? 0;
 
-  // One list in a fixed order, newest first, so a toast that starts leaving
-  // stays the same element and its move carries on where it was.
   const items = [
     ...shown.map((toast, index) => ({
       toast,
@@ -313,8 +297,6 @@ function ToastItem({
 }: ToastItemProps) {
   const behind = spot.index > 0 && !expanded;
 
-  // Starts at its own size; once the first frame's style is read back, it is
-  // released to its place so the way in is a transition.
   const rootRef = useRef<HTMLLIElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [natural, setNatural] = useState<Size | null>(null);
@@ -342,8 +324,6 @@ function ToastItem({
     return () => observer.disconnect();
   }, []);
 
-  // Radix's swipe ends by closing it; remember that it was thrown, so it
-  // carries on the way it went.
   const swiped = useRef(false);
 
   const outOfPlace = !entered || (exit !== null && !exit.swiped);
@@ -386,8 +366,6 @@ function ToastItem({
   const content = (
     <div
       ref={contentRef}
-      // `TOAST_WIDTH` less the Root's 1px border on each side, so the card
-      // itself is exactly that wide.
       style={{ width: `calc(${TOAST_WIDTH} - 2px)` }}
       className="flex items-start gap-2 py-2 pr-1.5 pl-2"
     >
@@ -429,8 +407,6 @@ function ToastItem({
       onSwipeEnd={() => {
         swiped.current = true;
       }}
-      // Reading, swiping or closing a notification never steals focus from
-      // the page.
       onMouseDown={(event) => event.preventDefault()}
       inert={exit !== null}
       style={style}

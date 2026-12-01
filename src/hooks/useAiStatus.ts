@@ -34,10 +34,6 @@ export function useAiStatus(): AiStatus | null {
   return status;
 }
 
-/**
- * Whether no language model is active (none chosen, or no provider installed); the platform's
- * expectation stands in until the status settles, so controls don't flash.
- */
 export function noLlm(status: AiStatus | null): boolean {
   if (status === null || status.engine === "starting") {
     return !EXPECTS_ON_DEVICE_ML;
@@ -45,10 +41,6 @@ export function noLlm(status: AiStatus | null): boolean {
   return status.provider === "none";
 }
 
-/**
- * Whether the build has no on-device ML at all, not even the personal model's embedder. A Mac
- * with the language model switched off still has the personal model.
- */
 export function noOnDeviceMl(status: AiStatus | null): boolean {
   if (status === null || status.engine === "starting") {
     return !EXPECTS_ON_DEVICE_ML;

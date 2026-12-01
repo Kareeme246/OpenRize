@@ -1,12 +1,5 @@
-//! Choosing a window title and recording why none could be read. The OS calls live in `macos.rs`;
-//! the order titles are tried, what counts as a title, covered browsers and log limits live here so
-//! tests reach them.
-
 use std::collections::HashMap;
 
-/// Where a window's title can come from, in order tried. The focused window is almost always right,
-/// but not for a popup, picture-in-picture or detached DevTools panel, where it can be missing or
-/// untitled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TitleSource {
     FocusedWindow,
@@ -100,9 +93,6 @@ impl BrowserFamily {
     }
 }
 
-/// Every browser bundle id named as covered. Titles are read the same for any app, but a listed id
-/// logs failures under its browser family and an unlisted one logs as unlisted (nobody has checked
-/// it). Add an id when someone has.
 pub const BROWSERS: &[(&str, BrowserFamily)] = &[
     ("org.mozilla.firefox", BrowserFamily::Firefox),
     (
@@ -148,8 +138,6 @@ pub fn browser_family(bundle_id: &str) -> Option<BrowserFamily> {
         .map(|(_, family)| *family)
 }
 
-/// Lets a repeating failure through once per interval per key and counts what it held back, so a
-/// permission that is simply off does not fill the log.
 pub struct FailureLog {
     interval_ms: u64,
     seen: HashMap<String, Seen>,
@@ -168,8 +156,6 @@ impl FailureLog {
         }
     }
 
-    /// `Some(held_back)` when the failure under `key` should be logged now, with how many were
-    /// skipped since the last line; `None` to stay quiet.
     pub fn admit(&mut self, key: &str, now_ms: u64) -> Option<u32> {
         match self.seen.get_mut(key) {
             None => {
@@ -196,9 +182,6 @@ impl FailureLog {
     }
 }
 
-/// What to log when no source gave a title, or `None` when it is noise: an app with no window (menu
-/// bar app, Finder with all closed) answers "no value"; a refused call, or trouble with a browser,
-/// is not.
 pub fn failure_to_log(bundle_id: Option<&str>, resolution: &Resolution) -> Option<String> {
     const NO_VALUE: i32 = -25212;
     if resolution.title.is_some() {
@@ -264,7 +247,6 @@ mod tests {
 
     #[test]
     fn an_empty_title_is_not_a_success() {
-        // A popup is focused and answers with no title; the main window has it.
         let resolution = resolve(|source| match source {
             TitleSource::FocusedWindow => title(""),
             TitleSource::MainWindow => title("Pull request - Chrome"),
@@ -384,7 +366,6 @@ mod tests {
         assert_eq!(failure_to_log(Some("com.apple.finder"), &no_window), None);
         assert_eq!(failure_to_log(Some("com.apple.finder"), &found), None);
         assert!(failure_to_log(Some("com.apple.finder"), &refused).is_some());
-        // A browser with nothing to read is worth a line even without an error.
         assert!(failure_to_log(Some("org.mozilla.firefox"), &no_window).is_some());
         assert_eq!(failure_to_log(Some("org.mozilla.firefox"), &found), None);
     }

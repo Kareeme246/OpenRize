@@ -42,10 +42,6 @@ export function stateTone(state: AccessibilityState): StateTone {
   }
 }
 
-/**
- * Accessibility is recommended, not required: OpenRize tracks apps without it,
- * but window titles sharpen categories and projects.
- */
 export function roleLabel(id: string, required: boolean): string {
   if (required) return "Required";
   return id === ACCESSIBILITY_ID ? "Recommended" : "Optional";

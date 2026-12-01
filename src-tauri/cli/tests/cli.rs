@@ -1,6 +1,3 @@
-//! What rize decides before it reaches any data. Its answers from the data
-//! are covered end to end in `offline.rs`.
-
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -30,9 +27,7 @@ impl Fixture {
             .arg("--data-dir")
             .arg(self.root.join("data"))
             .args(args)
-            // Never the developer's own build next to this binary.
             .env("RIZE_APP", self.root.join("missing-openrize"))
-            // Nor the developer's own settings (which Windows would migrate).
             .env("XDG_CONFIG_HOME", self.root.join("config"))
             .output()
             .unwrap()

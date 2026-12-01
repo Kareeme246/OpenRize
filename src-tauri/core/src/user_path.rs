@@ -1,6 +1,3 @@
-//! The Windows user PATH (`HKCU\Environment`), edited by `rize install-path` and `uninstall-path`
-//! and checked by the app at every launch.
-
 mod path_list {
     fn same(entry: &str, folder: &str) -> bool {
         entry
@@ -68,8 +65,6 @@ mod path_list {
     }
 }
 
-/// The text of a stored `REG_SZ` or `REG_EXPAND_SZ` value, only when writing it back would lose
-/// nothing: an unpaired surrogate or an embedded NUL does not survive the round trip.
 fn stored_text(wide: &[u16]) -> Option<String> {
     let end = wide
         .iter()
@@ -89,14 +84,11 @@ fn edit(change: impl FnOnce(&str) -> Option<String>) -> Result<bool, String> {
     };
     use windows_registry::{Type, CURRENT_USER};
 
-    /// `HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)`: the value does not exist.
     const NOT_FOUND: i32 = 0x8007_0002_u32 as i32;
 
     let key = CURRENT_USER
         .create("Environment")
         .map_err(|e| e.to_string())?;
-    // Only a value that is not there is an empty PATH. One that cannot be read exactly is left
-    // alone: writing over it would replace the user's whole PATH with this one folder.
     let (ty, current) = match key.get_value("Path") {
         Ok(value) => match (value.ty(), stored_text(value.as_wide())) {
             (ty @ (Type::String | Type::ExpandString), Some(text)) => (ty, text),
@@ -106,8 +98,6 @@ fn edit(change: impl FnOnce(&str) -> Option<String>) -> Result<bool, String> {
                 ))
             }
         },
-        // REG_EXPAND_SZ, as Windows writes it, so `%USERPROFILE%`-style
-        // entries keep expanding.
         Err(error) if error.code().0 == NOT_FOUND => (Type::ExpandString, String::new()),
         Err(error) => return Err(format!("could not read the user PATH: {error}")),
     };
@@ -156,7 +146,6 @@ mod tests {
     fn a_stored_path_is_read_exactly_or_not_at_all() {
         let path = r"C:\bin;%USERPROFILE%\Tools é";
         assert_eq!(stored_text(&wide(path)).as_deref(), Some(path));
-        // With its terminator, or the two some writers leave.
         assert_eq!(
             stored_text(&wide(&format!("{path}\0"))).as_deref(),
             Some(path)
@@ -168,7 +157,6 @@ mod tests {
         assert_eq!(stored_text(&[]).as_deref(), Some(""));
         assert_eq!(stored_text(&[0]).as_deref(), Some(""));
 
-        // An unpaired surrogate, and text after a NUL, cannot be written back as they were.
         let mut broken = wide(path);
         broken.push(0xD800);
         assert_eq!(stored_text(&broken), None);

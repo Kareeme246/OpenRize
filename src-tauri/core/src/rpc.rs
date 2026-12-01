@@ -1,7 +1,3 @@
-//! What `rize` asks of OpenRize (`crate::protocol`), answered from the stores by the same code in
-//! the running app (as `Live`, so windows update and it can open, quit, focus) or in `rize` itself
-//! when the app is closed, holding the stores' lock (`state::lock_stores`) per request.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -30,9 +26,7 @@ pub trait Live {
     fn changed(&self, state: &AppState, operation: &Operation);
 }
 
-/// Most entries one list returns; a bigger range is a report or an export.
 const MAX_LIST: u32 = 5_000;
-/// Most buckets one report returns (a year of days).
 const MAX_BUCKETS: usize = 400;
 
 type Outcome = Result<Value, ApiError>;
@@ -639,7 +633,6 @@ impl Context<'_> {
                 .snapshot(day_start, now)
                 .map_err(fail)?,
         )?;
-        // The segment list is the timeline's; status needs only the totals.
         if let Some(fields) = activity.as_object_mut() {
             fields.remove("segments");
         }
@@ -754,7 +747,6 @@ impl Context<'_> {
         reference.map(|r| self.client(&r)).transpose()
     }
 
-    /// `none` keeps meaning "no category / project / client" in a filter.
     fn filter(&self, mut filter: EntryFilter) -> Result<EntryFilter, ApiError> {
         let keep_none = |value: &Option<String>| value.as_deref() == Some(NONE);
         if !keep_none(&filter.category_id) {
@@ -772,8 +764,6 @@ impl Context<'_> {
         Ok(filter)
     }
 
-    /// `none` (or an empty value) clears an entry's category or project,
-    /// which the store spells as an empty string.
     fn entry_patch(&self, mut patch: UpdateTimeEntry) -> Result<UpdateTimeEntry, ApiError> {
         let clear = |value: &str| value.is_empty() || value == NONE;
         if let Some(category) = patch.category_id.take() {
@@ -812,8 +802,6 @@ impl Context<'_> {
         Ok(ids)
     }
 
-    /// A full entry id, or the end of one (`rize entries list` shows the last
-    /// eight characters, the random part of a v7 UUID).
     fn entry(&self, reference: &str) -> Result<String, ApiError> {
         let reference = reference.trim().to_ascii_lowercase();
         if reference.len() < 4 || !reference.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
@@ -849,8 +837,6 @@ fn same(name: &String) -> &String {
     name
 }
 
-/// Resolves what someone typed: an id, a whole name (any case), or the start
-/// of exactly one name.
 fn pick<T>(
     items: &[T],
     reference: &str,

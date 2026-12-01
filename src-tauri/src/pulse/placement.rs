@@ -1,6 +1,3 @@
-//! Window geometry shared by the Pulse and reminder panels, as plain physical-pixel numbers so it
-//! tests without a display.
-
 #[cfg(any(windows, test))]
 use tauri::PhysicalSize;
 #[cfg(not(windows))]
@@ -43,8 +40,6 @@ pub enum TaskbarEdge {
     Right,
 }
 
-/// The edge the taskbar docks to, read from how far it shrinks the work area. The deepest of
-/// several wins; no difference means auto-hide or no taskbar, so the default (bottom) is guessed.
 #[cfg(any(windows, test))]
 pub fn taskbar_edge(bounds: PixelRect, work: PixelRect) -> TaskbarEdge {
     let insets = [
@@ -62,9 +57,6 @@ pub fn taskbar_edge(bounds: PixelRect, work: PixelRect) -> TaskbarEdge {
     best.0
 }
 
-/// Where a flyout of `size` goes, like native Windows 11 flyouts: the work-area corner nearest the
-/// notification area, `margin` from both edges. `icon` (the clicked icon's centre) only picks the
-/// corner along the taskbar, never the distance from the edge.
 #[cfg(any(windows, test))]
 pub fn flyout_origin(
     bounds: PixelRect,
@@ -85,7 +77,6 @@ pub fn flyout_origin(
         TaskbarEdge::Left => (at_left, if top_half { at_top } else { at_bottom }),
         TaskbarEdge::Right => (at_right, if top_half { at_top } else { at_bottom }),
     };
-    // A panel larger than the work area keeps its top-left corner on screen.
     (x.max(at_left), y.max(at_top))
 }
 
@@ -151,9 +142,6 @@ fn scale_changes(from: f64, to: f64) -> bool {
     (from - to).abs() > 1e-6
 }
 
-/// Moves and sizes `window`. On mixed-DPI Windows the move comes first so the `WM_DPICHANGED`
-/// happens before sizing, then again to undo the rectangle Windows suggests. Elsewhere resize then
-/// move, as macOS keeps the bottom-left fixed on resize.
 pub fn set_bounds(
     window: &WebviewWindow,
     monitor_scale: f64,
@@ -221,7 +209,6 @@ mod tests {
 
     #[test]
     fn taskbar_edge_picks_the_deepest_inset() {
-        // A docked toolbar a few pixels deep must not outvote the taskbar.
         assert_eq!(
             taskbar_edge(BOUNDS, rect(0.0, 0.0, 1900.0, 1032.0)),
             TaskbarEdge::Bottom
@@ -284,7 +271,6 @@ mod tests {
             flyout_origin(BOUNDS, area, (1889.0, 1000.0), (320.0, 400.0), 12.0),
             (1526.0, 668.0)
         );
-        // An icon in the upper half (a top-aligned tray) takes the top corner.
         assert_eq!(
             flyout_origin(BOUNDS, area, (1889.0, 100.0), (320.0, 400.0), 12.0),
             (1526.0, 12.0)

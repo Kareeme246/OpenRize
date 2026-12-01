@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Loads seed.json into an activity database: the same fictional day every time.
-// App closed, db already created: node seed.mjs "<data dir>/activity.db"
-// Re-running replaces rows with ids starting "seed-". Needs the sqlite3 CLI.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -157,7 +154,6 @@ for (const entry of seed.entries) {
     );
   }
   if (!approved) {
-    // A finished classification run, so the app shows its confidence instead of re-running it.
     statements.push(
       insert("classify_jobs", {
         id: `${entry.id}-job`,

@@ -41,10 +41,6 @@ const DAY_MS = 86_400_000;
 const MAX_TIMERS = 3;
 const MAX_LEGEND = 4;
 
-/**
- * The menu-bar Pulse panel: live state only; anything historical, list-shaped
- * or editable stays in the main window.
- */
 export default function Pulse() {
   return (
     <SettingsProvider>
@@ -61,14 +57,11 @@ function PulsePanel() {
   const { now } = timers;
   const breaks = useBreaks();
 
-  // Only the live fields are read; a full snapshot is a tick plus segments.
   const [live, setLive] = useState<ActivityTick | null>(null);
   const [entries, setEntries] = useState<TimeEntry[]>([]);
   const [entriesLoaded, setEntriesLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // The Calendar's day (it turns at 5 AM). Changing it reloads, so the
-  // panel never shows yesterday.
   const day = currentCalendarDay(new Date(now));
   const dayStart = day.getTime();
   const loadEntries = useCallback(async (): Promise<void> => {
@@ -108,8 +101,6 @@ function PulsePanel() {
   useTauriEvent(api.ENTRIES_CHANGED, () => void loadEntries());
   useTauriEvent(api.SUGGESTION_READY, () => void loadEntries());
 
-  // The panel stays loaded between opens; catch up on whatever changed while
-  // it was hidden (a renamed category, a new project).
   const { reload } = catalog;
   useEffect(() => {
     const onFocus = (): void => {
@@ -134,9 +125,6 @@ function PulsePanel() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // The window is sized to the card, and the first open waits for the first
-  // report, so hold it until data is in. A failed read counts as loaded, or an
-  // error would block opening.
   const card = useRef<HTMLDivElement>(null);
   const ready =
     (live !== null || error !== null) && entriesLoaded && !timers.loading;
@@ -290,7 +278,6 @@ function CaptureStatus({
   );
 }
 
-/** Older payloads may lack the flag; capture alone was the answer then. */
 function trackingActive(live: ActivityTick): boolean {
   return live.trackingActive ?? live.captureEnabled;
 }
@@ -347,7 +334,6 @@ function statusView(
   };
 }
 
-/** `at 7:00 AM` today, `tomorrow at 7:00 AM`, else `Mon at 7:00 AM`. */
 function startsAt(date: Date): string {
   const days = Math.round(
     (startOfToday(date.getTime()) - startOfToday()) / DAY_MS,
@@ -419,7 +405,6 @@ function TodaySummary({
             strokeWidth={RING_STROKE}
             className="stroke-line"
           />
-          {/* A round cap draws a dot even for a sliver; "0%" gets no arc. */}
           {percent > 0 && (
             <circle
               cx={RING / 2}

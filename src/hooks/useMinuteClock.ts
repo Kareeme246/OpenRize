@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-/** Updated every 15 s and only while the app is visible. */
 export function useMinuteClock(): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

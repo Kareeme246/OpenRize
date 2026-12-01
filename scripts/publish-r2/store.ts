@@ -6,20 +6,14 @@ export interface PutOptions {
   cacheControl: string;
 }
 
-/** `get` is null only when the object is definitely absent. */
 export interface ObjectStore {
   get(key: string): Promise<Uint8Array | null>;
   put(key: string, body: Uint8Array, options: PutOptions): Promise<void>;
   delete(key: string): Promise<void>;
 }
 
-/** Cloudflare rejects a single REST upload above this size (the limit wrangler enforces too). */
 export const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
 
-/**
- * R2's "key does not exist" code; any other 404 (such as a missing bucket) is a
- * real failure.
- */
 const NO_SUCH_KEY = 10007;
 
 interface CloudflareStoreConfig {
@@ -40,7 +34,6 @@ async function failure(
   );
 }
 
-/** Cloudflare's REST API with an account token (Workers R2 Storage Edit), no S3 keys. */
 export function cloudflareStore(config: CloudflareStoreConfig): ObjectStore {
   const send = config.fetch ?? fetch;
   const url = (key: string) =>
@@ -61,9 +54,7 @@ export function cloudflareStore(config: CloudflareStoreConfig): ObjectStore {
           const code = (JSON.parse(body) as { errors?: { code?: number }[] })
             .errors?.[0]?.code;
           if (code === NO_SUCH_KEY) return null;
-        } catch {
-          // Not a Cloudflare error body, so it is not a confirmed missing key.
-        }
+        } catch {}
         throw new Error(`R2 get ${key}: HTTP 404 ${body.slice(0, 500)}`.trim());
       }
       throw await failure("get", key, response);

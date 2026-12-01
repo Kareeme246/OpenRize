@@ -1,7 +1,3 @@
-//! Process energy impact and battery monitoring: samples process CPU time and energy counters
-//! (macOS `proc_pid_rusage`, IOKit power sources) every 15s into `energy_samples`, for the main
-//! process and the `openrize-ml` sidecar, and surfaces relative impact and battery usage.
-
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -18,9 +14,7 @@ pub const EVENT_ENERGY_CHANGED: &str = "energy-changed";
 pub const SAMPLE_INTERVAL: Duration = Duration::from_secs(15);
 pub const DEFAULT_HISTORY_DAYS: u32 = 7;
 
-/// Standard MacBook nominal battery capacity: ~70 Watt-hours = 252,000 Joules.
 const NOMINAL_BATTERY_JOULES: f64 = 70.0 * 3600.0;
-/// Standard 1 mWh = 3.6 Joules.
 const JOULES_PER_MWH: f64 = 3.6;
 
 pub const THRESHOLD_LOW_WATTS: f64 = 0.5;
@@ -109,9 +103,6 @@ pub fn low_power_mode() -> bool {
     native::low_power_mode()
 }
 
-/// Whether the platform reports per-process energy. Without one the sampler
-/// would only write CPU-time guesses, so it is not started (see
-/// `HAS_ENERGY_MONITOR` in src/lib/platform.ts for the matching UI gate).
 pub const HAS_ENERGY_COUNTER: bool = native::HAS_ENERGY_COUNTER;
 
 pub fn spawn_sampler(app: AppHandle, db_path: PathBuf) {
@@ -166,8 +157,6 @@ fn run_sampler_loop(app: AppHandle, conn: Connection, running: Arc<AtomicBool>) 
         let delta_time_s = elapsed.as_secs_f64().max(0.1);
         let cpu_seconds = delta_cpu_ns as f64 / 1_000_000_000.0;
 
-        // If hardware energy counters are not available or returned zero,
-        // estimate energy from active CPU time (~3.0 Watts per core-second).
         if delta_energy_nj == 0 {
             let estimated_joules = cpu_seconds * 3.0;
             delta_energy_nj = (estimated_joules * 1_000_000_000.0) as u64;
@@ -218,7 +207,6 @@ fn run_sampler_loop(app: AppHandle, conn: Connection, running: Arc<AtomicBool>) 
     }
 }
 
-/// The Swift sidecar and the local model server are charged to the app.
 fn helper_rusage(app: &AppHandle) -> impl Iterator<Item = ProcessRusage> {
     let pids: Vec<u32> = app
         .try_state::<AiRuntime>()

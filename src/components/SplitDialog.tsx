@@ -27,7 +27,6 @@ function timeInside(entry: TimeEntry, value: string): number {
   return date.getTime();
 }
 
-/** Splitting the live entry closes its first half and keeps recording into the second. */
 export function SplitDialog({
   entry,
   initialAt,
@@ -36,7 +35,6 @@ export function SplitDialog({
   onSplit,
   onCancel,
 }: SplitDialogProps) {
-  // The picked point keeps its seconds until the user edits the time.
   const [value, setValue] = useState(clock(initialAt));
   const at = value === clock(initialAt) ? initialAt : timeInside(entry, value);
   const live = entry.status === "building";

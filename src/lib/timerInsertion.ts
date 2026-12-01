@@ -6,8 +6,6 @@ export interface TimerInsertion {
   height: number;
 }
 
-/** Slots refer to the unchanged reading order, including the lifted card.
- * Removing that card adjusts the insertion index only when the drop commits. */
 export function timerInsertion(
   cards: DOMRect[],
   bounds: DOMRect,
@@ -36,7 +34,6 @@ export function timerInsertion(
   const singleColumn = rows.every((row) => row.start === row.end);
   let slot = cards.length;
   for (const row of rows) {
-    // The whole space between rows maps to their shared insertion slot.
     if (y < row.top) {
       slot = row.start;
       break;
@@ -79,7 +76,6 @@ export function timerInsertion(
     };
   }
 
-  // Within a row (including the outer ends), the gap runs vertically.
   const center = before
     ? after
       ? (before.right + after.left) / 2

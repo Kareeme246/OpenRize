@@ -1,8 +1,3 @@
-/**
- * Lint the repo skills and the drive-app feature map: `node
- * scripts/lint-skills/cli.ts [check|coverage] [--json] [--root DIR]`. Rules
- * live in lint.ts.
- */
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";

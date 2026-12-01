@@ -21,7 +21,6 @@ const NARROW_DENSITY_CLASSES: Record<Density, string> = {
   sliver: "rounded-xs p-0",
 };
 
-/** Rendered line heights in px, pinned with `leading-[...]` below so the room maths matches layout. */
 const LINE = {
   title: 18,
   titleCompact: 17.25,
@@ -62,7 +61,6 @@ interface BudgetInput {
   rowGap: number;
 }
 
-/** Splits the room left after one line each, growing only by whole lines so nothing clips mid-line. */
 function budgetLines({
   room,
   titleLine,
@@ -241,8 +239,6 @@ export function EntryBlock({
   now,
   recording = false,
 }: EntryBlockProps) {
-  // The live session reads as recording even while the AI already has a
-  // look at it; "Categorizing…" would contradict the now line's tag.
   const state: BlockState = recording ? "building" : blockState(entry);
   const confidence = confidenceOf(entry);
   const density = densityFor(height);

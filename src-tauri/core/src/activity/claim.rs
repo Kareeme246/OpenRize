@@ -1,7 +1,3 @@
-//! One owner per minute: an entry that gains minutes claims them, and others give them up
-//! (approved entries refuse the change instead). Only ownership of captured activity
-//! changes, recorded in the change's `Edit` so Undo restores it.
-
 use rusqlite::{named_params, params};
 
 use super::{ensure_no_approved_overlap, ActivityStore};
@@ -50,9 +46,6 @@ impl ActivityStore {
         Ok(())
     }
 
-    /// Entries holding any of `start..end`, earliest first. A live entry holds through the end of
-    /// its activity (to now if open) plus the moment it is about to record, so a claim past now
-    /// closes it where the claim begins; `rebuild_range` fences growth after that.
     fn holders(
         &self,
         except: &[&str],
@@ -106,7 +99,6 @@ impl ActivityStore {
         self.note_entry(id)?;
         self.note_segments_of(id)?;
 
-        // The tail, if any, becomes its own entry; the live session's
         let tail = if keeps_head && keeps_tail {
             let tail = uuid::Uuid::now_v7().to_string();
             self.note_entry(&tail)?;
@@ -124,7 +116,6 @@ impl ActivityStore {
             None
         };
 
-        // Each piece owns exactly its own activity: segments running across
         if keeps_tail && end <= now {
             let owner = tail.as_deref().unwrap_or(id);
             self.cut_segments(id, end, Some(owner))?;
@@ -132,7 +123,6 @@ impl ActivityStore {
         if keeps_head && start <= now {
             self.cut_segments(id, start, None)?;
         }
-        // What the entry keeps lies in its pieces: a head the claim cut off
         let released_from = if keeps_head { start } else { 0 };
         self.conn
             .execute(
@@ -174,8 +164,6 @@ impl ActivityStore {
         Ok(())
     }
 
-    /// A segment capture is writing may begin inside the claim and run past it, so it is cut where
-    /// the claim ends.
     fn close_capture_before(&mut self, start: u64, end: u64, now: u64) -> Result<(), String> {
         let Some(current) = self.current.as_ref() else {
             return Ok(());

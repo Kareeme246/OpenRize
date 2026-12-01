@@ -1,7 +1,3 @@
-/**
- * Structural lint for the repo skills and the drive-app feature map. Pure functions only.
- * Catalogs are parsed from the real sources on every run so docs cannot drift.
- */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 
@@ -55,8 +51,6 @@ const INDEX_HEADER =
   "| Feature | What it is | Surfaces | Reach (macOS / Windows / rize) | Verified |";
 const INDEX_NOT_REACHABLE = "Not reachable by any tool here";
 
-// The `path` rule is limited to the verification skills and the feature map: other skills may name
-// paths that live outside this repository in prose, which this check cannot resolve.
 const PATH_RULE_SCOPES = [
   `${SKILLS_DIR}/drive-app/`,
   `${SKILLS_DIR}/drive-app-windows/`,
@@ -157,7 +151,6 @@ interface CodeSpan {
   end: number;
 }
 
-/** Inline code spans on one line (a run of N backticks closes at the next run of exactly N). */
 export function codeSpans(line: string): CodeSpan[] {
   const spans: CodeSpan[] = [];
   let i = 0;
@@ -201,12 +194,10 @@ export interface Catalog {
   shVerbs: Set<string>;
   winVerbs: Set<string>;
   rize: Map<string, Set<string>>;
-  /** Non-shipped rize commands: "group" or "group sub" mapped to the Status cell. */
   rizePlanned: Map<string, string>;
   scripts: Set<string>;
 }
 
-/** Driver verbs: the two-space-indented command lines of the usage text, before its "Options" block. */
 export function parseUsageVerbs(source: string, anchor: RegExp): Set<string> {
   const verbs = new Set<string>();
   const at = source.search(anchor);
@@ -282,9 +273,7 @@ export function loadCatalog(root: string): Catalog {
       scripts?: Record<string, string>;
     };
     for (const name of Object.keys(pkg.scripts ?? {})) scripts.add(name);
-  } catch {
-    // an unparsable package.json leaves no scripts; every pnpm reference then fails loudly
-  }
+  } catch {}
   return {
     shVerbs: parseUsageVerbs(sh, /^usage\(\)\s*\{/m),
     winVerbs: parseUsageVerbs(win, /^const USAGE = `/m),
@@ -605,7 +594,6 @@ function unquote(value: string): string {
   return match ? match[2] : value;
 }
 
-/** Loose `key: value` reader for SKILL.md: tolerates quoting and folded or indented continuations. */
 function readSkillFields(lines: string[], close: number): RawField[] {
   const fields: RawField[] = [];
   for (let i = 1; i < close; i++) {
@@ -1342,7 +1330,6 @@ function readFeatureFiles(root: string): FeatureFile[] | null {
     });
 }
 
-/** Features in README table order; any not linked there follow, sorted by id. */
 export function loadFeatures(root: string): Feature[] {
   const files = readFeatureFiles(root);
   if (!files) return [];
@@ -1432,7 +1419,6 @@ export function lintRepo(root: string): Finding[] {
   return sortFindings(findings);
 }
 
-/** True for findings that mean the feature map itself is broken (used to gate `coverage`). */
 export function isMapFinding(f: Finding): boolean {
   return f.rule.startsWith("feature-") || f.file.startsWith(`${FEATURES_DIR}/`);
 }

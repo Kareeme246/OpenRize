@@ -1,7 +1,3 @@
-//! The bundled embedder: a second, small `llama-server` running the GGUF `build.rs` ships as a
-//! resource, asked through `/v1/embeddings`. It is what T1's kNN has without Apple's NLEmbedding;
-//! a Mac keeps NLEmbedding until the golden set says otherwise (docs/design/local-models.md).
-
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -11,16 +7,10 @@ use serde_json::json;
 use super::provider::EmbedModel;
 use super::runtime::{Connection, RuntimeCheck, RuntimeManager};
 
-/// The identity the vectors carry, from `build.rs` so the file, its hash and the tag can never
-/// drift.
 pub const IDENTITY: &str = env!("OPENRIZE_EMBEDDER_TAG");
-/// Where the platform configs ship the model inside the bundle's resources.
 pub const RESOURCE: &str = concat!("models/", env!("OPENRIZE_EMBEDDER_FILE"));
-/// `bert.embedding_length` in that GGUF; kNN only compares vectors of this width.
 pub const DIMENSION: usize = 384;
-/// The model's own window (`bert.context_length`): a longer text would be truncated, not rejected.
 const CTX_SIZE: u32 = 512;
-/// An embedding is one short forward pass per text; 64 of them still finish well inside this.
 const TIMEOUT: Duration = Duration::from_secs(60);
 
 pub struct Embedder {
@@ -30,11 +20,8 @@ pub struct Embedder {
 }
 
 impl Embedder {
-    /// `binary` is the bundled `llama-server`; `None` (not staged in this build) shows up as
-    /// `RuntimeMissing` rather than as a panic.
     pub fn new(binary: Option<PathBuf>, model: PathBuf) -> Result<Self, String> {
         crate::net::ensure_crypto_provider();
-        // Loopback only: no proxies, and never follow a redirect off the host.
         let client = reqwest::blocking::Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
@@ -50,8 +37,6 @@ impl Embedder {
         })
     }
 
-    /// The vectors' tag and width once the model and the runtime are both on disk. A start that
-    /// failed is still available: the next request retries it.
     pub fn model(&mut self) -> Option<EmbedModel> {
         match self.runtime.check() {
             RuntimeCheck::ModelMissing | RuntimeCheck::RuntimeMissing => None,
@@ -61,14 +46,11 @@ impl Embedder {
         }
     }
 
-    /// Starts the server if it is stopped; the first load is what takes the time.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn start(&mut self) -> Result<(), String> {
         self.runtime.ensure_running().map(|_: Connection| ())
     }
 
-    /// One request for every text. `None` for any text the server left out, so a caller writes no
-    /// vector rather than a wrong one.
     pub fn embed(&mut self, texts: &[String]) -> Result<Vec<Option<Vec<f32>>>, String> {
         if texts.is_empty() {
             return Ok(Vec::new());
@@ -95,7 +77,6 @@ impl Embedder {
         let response = match sent {
             Ok(response) => response,
             Err(error) => {
-                // A server that stopped answering is replaced by the next request.
                 self.runtime.crashed();
                 return Err(format!("the embedder did not answer: {error}"));
             }
@@ -112,7 +93,6 @@ impl Embedder {
             let Some(slot) = vectors.get_mut(vector.index) else {
                 continue;
             };
-            // A width the tag does not name would make kNN skip every vector silently.
             if vector.embedding.len() != DIMENSION {
                 return Err(format!(
                     "the embedder returned {} values, expected {DIMENSION}",
@@ -150,7 +130,6 @@ mod tests {
         let (mut embedder, model) = embedder(None);
         assert_eq!(embedder.model(), None);
         assert!(embedder.embed(&["x".to_string()]).is_err());
-        // The model without the runtime is not an embedder either.
         std::fs::write(&model, b"gguf").unwrap();
         assert_eq!(embedder.model(), None);
     }
@@ -174,9 +153,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(model.parent().unwrap());
     }
 
-    /// The real GGUF through the real bundled runtime: the path Windows depends on. `cargo test
-    /// --lib ai::embedder -- --ignored --nocapture` after a build staged the model and the server
-    /// next to the test binary.
     #[test]
     #[ignore = "runs the bundled llama-server and the 37 MB embedder"]
     fn the_bundled_embedder_answers_with_vectors_that_cluster() {

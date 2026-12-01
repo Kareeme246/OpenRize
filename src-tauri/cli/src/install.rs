@@ -1,5 +1,3 @@
-//! `rize install-path`: puts this rize on PATH without replacing anything.
-
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -16,8 +14,6 @@ fn executable() -> Result<PathBuf, String> {
     let path = std::env::current_exe()
         .and_then(|path| path.canonicalize())
         .map_err(|e| e.to_string())?;
-    // Windows canonical paths are verbatim (`\\?\C:\...`), which PATH and
-    // most shells do not accept.
     Ok(PathBuf::from(
         path.to_string_lossy()
             .strip_prefix(r"\\?\")
@@ -98,8 +94,6 @@ pub fn install(dir: Option<PathBuf>) -> Result<Installation, String> {
     })
 }
 
-/// Removes this executable's folder from the user's PATH, however it is
-/// written there and wherever it appears. Nothing else in PATH changes.
 #[cfg(windows)]
 pub fn uninstall() -> Result<String, String> {
     let folder = executable()?

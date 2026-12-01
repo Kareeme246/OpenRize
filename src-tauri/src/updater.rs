@@ -1,7 +1,3 @@
-//! Checks run at launch+10s, hourly, and on focus after 5+ min. Install restarts via
-//! [`AppHandle::request_restart`] so `RunEvent::Exit` closes the activity segment (Windows:
-//! its before-exit hook). Debug builds never check; `OPENRIZE_SIMULATE_UPDATE=1` fakes one.
-
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -16,14 +12,9 @@ const FIRST_CHECK_DELAY: Duration = Duration::from_secs(10);
 const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 const FOCUS_CHECK_MIN_GAP: Duration = Duration::from_secs(5 * 60);
 const PROGRESS_EMIT_GAP: Duration = Duration::from_millis(150);
-/// The whole check request, which the plugin does not carry over to the download. A connection
-/// held open without data would otherwise leave the phase on Checking, refusing every later check.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-/// The longest wait for the response to start, or between two reads of it. The download has
-/// only this, not a total limit, so a large update on a slow link still finishes.
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
-/// A hundred releases come to well under a megabyte.
 const MAX_RELEASES_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize)]
@@ -32,8 +23,6 @@ pub struct UpdateStatus {
     pub current_version: String,
     pub phase: UpdatePhase,
     pub available: Option<AvailableUpdate>,
-    /// Why the last manual check or install failed. Automatic checks only log,
-    /// so an offline laptop doesn't show a stale error.
     pub error: Option<String>,
 }
 
@@ -64,8 +53,6 @@ pub struct ReleaseNotes {
 pub struct UpdaterState {
     status: Mutex<UpdateStatus>,
     pending: Mutex<Option<Update>>,
-    /// When the last check started. Starts at launch, so the focus a fresh
-    /// launch gets doesn't jump ahead of the delayed first check.
     last_attempt: Mutex<Instant>,
 }
 
@@ -188,7 +175,6 @@ pub async fn check(app: &AppHandle, manual: bool) {
     emit(app, &status);
 }
 
-/// Only returns on failure; the error is also left in the status.
 pub async fn install(app: &AppHandle) -> Result<(), String> {
     let state = app.state::<UpdaterState>();
     let update = state
@@ -276,8 +262,6 @@ async fn find_update(app: &AppHandle) -> Result<Option<(Update, Vec<ReleaseNotes
                 .connect_timeout(CONNECT_TIMEOUT)
                 .read_timeout(STALL_TIMEOUT)
         });
-    // The Windows plugin exits the process directly, bypassing RunEvent::Exit.
-    // Flush the same activity/break state before handing off to the installer.
     #[cfg(windows)]
     let builder = {
         let app = app.clone();
@@ -303,8 +287,6 @@ async fn find_update(app: &AppHandle) -> Result<Option<(Update, Vec<ReleaseNotes
         return Ok(None);
     };
 
-    // Reuse the notes already fetched for this version: the hourly check
-    // shouldn't spend the GitHub API's unauthenticated rate limit.
     let known = app
         .state::<UpdaterState>()
         .snapshot()

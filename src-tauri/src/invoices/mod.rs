@@ -1,7 +1,3 @@
-//! Real invoices: editable drafts from approved billable time, retainer fees and manual
-//! items, finalized into numbered, immutable PDFs. Lifecycle: `draft` -> `open` -> `paid`;
-//! an open invoice can be `void`ed, releasing its time but keeping its number and PDF.
-
 mod money;
 mod pdf;
 pub mod profile;
@@ -29,7 +25,6 @@ fn err(error: impl std::fmt::Display) -> String {
 #[serde(rename_all = "camelCase")]
 pub struct InvoiceLine {
     pub id: String,
-    /// `time` (one approved entry), `retainer` (fixed period fee) or `manual`.
     pub kind: String,
     pub entry_id: Option<String>,
     pub project_name: String,
@@ -49,7 +44,6 @@ pub struct InvoiceSummary {
     pub number: Option<String>,
     pub client_id: String,
     pub client_name: String,
-    /// `draft`, `open`, `paid` or `void`.
     pub status: String,
     pub currency: String,
     pub issue_date: Option<String>,
@@ -67,8 +61,6 @@ pub struct Invoice {
     pub summary: InvoiceSummary,
     pub bill_to_email: Option<String>,
     pub bill_to_address: Option<String>,
-    /// The From block: this invoice's own copy, defaulted from Invoice settings
-    /// when the draft is created and frozen at finalize.
     pub from_name: String,
     pub from_address: String,
     pub from_email: Option<String>,
@@ -86,10 +78,8 @@ pub struct LineInput {
     pub kind: String,
     pub entry_id: Option<String>,
     pub description: String,
-    /// Hundredths; ignored for `time` lines (derived from the entry).
     pub quantity_hundredths: Option<i64>,
     pub unit: Option<String>,
-    /// Defaults to the project's, else the client's, hourly rate for `time` lines.
     pub rate_cents: Option<i64>,
 }
 
@@ -214,8 +204,6 @@ pub fn get(conn: &Connection, id: &str) -> Result<Invoice, String> {
     Ok(invoice)
 }
 
-/// Approved, billable, uninvoiced time for a client in `[start_ms, end_ms)`, plus entries
-/// already on `invoice_id` (the draft being edited), flagged.
 pub fn billable_entries(
     conn: &Connection,
     client_id: &str,
@@ -616,8 +604,6 @@ pub fn save_draft(conn: &mut Connection, input: &DraftInput, now: u64) -> Result
     get(conn, &id)
 }
 
-/// The invoice as it prints. Only the logo comes from the shared profile; a draft with no
-/// From yet prints placeholders.
 fn paper(
     invoice: &Invoice,
     logo: Option<Vec<u8>>,

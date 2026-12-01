@@ -1,11 +1,8 @@
-//! Merging neighbours: entries within `MERGE_GAP_MS` of each other or overlapping merge;
-//! other days or beyond the tolerance never do.
 use super::*;
 use chrono::{Local, TimeZone};
 
 const MIN: u64 = 60_000;
 
-/// A local wall-clock time on a mid-month day, so day-boundary cases hold in any timezone.
 fn at(hour: u32, minute: u32) -> u64 {
     day_at(15, hour, minute)
 }
@@ -130,8 +127,6 @@ fn an_entry_inside_another_is_absorbed() {
 
 #[test]
 fn an_overlap_does_not_widen_the_tolerance() {
-    // b overlaps a by a minute and ends well past it: nothing about the
-    // overlap makes a third entry further than the tolerance mergeable.
     let b = (first().1 - MIN, first().1 + 6 * MIN);
     let mut store = store_of(first(), b);
     store
@@ -152,8 +147,6 @@ fn an_overlap_does_not_widen_the_tolerance() {
 
 #[test]
 fn an_overlap_across_midnight_is_refused() {
-    // 23:55 to 00:05 overlaps 00:03 to 00:10 on the next day, and the
-    // earlier entry itself runs across midnight.
     let a = (day_at(15, 23, 55), day_at(16, 0, 5));
     let b = (day_at(16, 0, 3), day_at(16, 0, 10));
     let mut store = store_of(a, b);

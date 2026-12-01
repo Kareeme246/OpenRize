@@ -203,7 +203,6 @@ function engineSummary(status: AiStatus | null): string {
       : `${tiers[0]}, ${tiers[1]}, and ${tiers[2]}`;
   }
   if (status.engine === "fallback") {
-    // Without Apple's model there is no classifier, only the embedder behind kNN.
     const tiers = HAS_APPLE_INTELLIGENCE
       ? "Using rules and your personal model only."
       : "Using your rules and similar past entries only.";
@@ -251,7 +250,6 @@ function SettingsSectionHeading({
 const LOGIN_ITEMS_SETTINGS =
   "x-apple.systempreferences:com.apple.LoginItems-Settings.extension";
 
-/** Re-read on window focus: the user can switch it off in System Settings behind our back. */
 function LaunchAtLoginRow({
   onError,
 }: {
@@ -422,7 +420,6 @@ function AppleIntelligenceRow({
   );
 }
 
-/** The Apple Intelligence row belongs to Apple's model: hidden once another choice is active. */
 function showsAppleRow(status: AiStatus | null): boolean {
   if (status === null || status.engine === "starting") return true;
   return status.provider === "apple";
@@ -476,7 +473,6 @@ function FileLine({ label, path }: { label: string; path: string }) {
   );
 }
 
-/** Saved on blur, so typing doesn't rewrite settings.json per keystroke. */
 function CustomInstructions({
   value,
   onSave,
@@ -744,20 +740,17 @@ function updateSummary(status: UpdateStatus): string {
 }
 
 function plainNotes(notes: string): string {
-  return (
-    notes
-      .split("\n")
-      // The "## [0.4.7] - 2026-09-28" title repeats the row's own header.
-      .filter((line) => !/^##\s*\[[^\]]*\]/.test(line))
-      .map((line) =>
-        line
-          .replace(/^#+\s*/, "")
-          .replace(/\*\*(.+?)\*\*/g, "$1")
-          .replace(/^(\s*)[-*]\s+/, "$1• "),
-      )
-      .join("\n")
-      .trim()
-  );
+  return notes
+    .split("\n")
+    .filter((line) => !/^##\s*\[[^\]]*\]/.test(line))
+    .map((line) =>
+      line
+        .replace(/^#+\s*/, "")
+        .replace(/\*\*(.+?)\*\*/g, "$1")
+        .replace(/^(\s*)[-*]\s+/, "$1• "),
+    )
+    .join("\n")
+    .trim();
 }
 
 function ReleaseNotesList({ releases }: { releases: ReleaseNotes[] }) {
@@ -824,8 +817,6 @@ function UpdatesSetting({ status }: { status: UpdateStatus | null }) {
     setChangelogOpen((open) => !open);
   };
 
-  // With no update waiting, the changelog is the installed release's
-  // history, fetched once per visit and only once it is opened.
   const wantsInstalledNotes =
     changelogOpen && status !== null && available === null;
   useEffect(() => {
@@ -1150,8 +1141,6 @@ export function Settings({
   };
 
   const aiStatus = useAiStatus();
-  // Whether the build has any on-device ML, whether an LLM is active, and whether the personal
-  // model exists: they differ on a Mac with the language model off, or Windows with a local one.
   const mlUnavailable = noOnDeviceMl(aiStatus);
   const llmOff = noLlm(aiStatus);
   const personalModel = hasPersonalModel(aiStatus);
@@ -1169,8 +1158,6 @@ export function Settings({
     api.aiRetrain().catch((cause: unknown) => setAiError(describeError(cause)));
   };
 
-  // Both resets are confirmed first and cannot be taken back: their toasts
-  // only report that they happened.
   const showToast = useToast();
   const resetLearned = (): void => {
     setConfirmReset(false);
@@ -1273,8 +1260,6 @@ export function Settings({
     sections.forEach((section) => {
       observer.observe(section);
     });
-    // The last section can be too short to ever reach the observed band, so
-    // scrolled all the way down it is the one in view.
     const onScroll = (): void => {
       if (content.scrollTop + content.clientHeight < content.scrollHeight - 2) {
         return;

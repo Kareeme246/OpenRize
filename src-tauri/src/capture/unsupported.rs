@@ -1,6 +1,3 @@
-//! Platforms without capture yet: nothing is ever in front, and nobody is
-//! ever away, so the sampler records nothing.
-
 use super::WindowSample;
 
 pub fn user_is_away() -> bool {

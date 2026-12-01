@@ -20,11 +20,6 @@ interface TopBarProps {
   onNavigate: (route: Route) => void;
 }
 
-/**
- * The app's own bar: the title bar on macOS (`titleBarStyle: "Overlay"`, leave
- * room for the traffic lights) and Windows (native caption removed,
- * caption.rs); elsewhere a toolbar under the caption.
- */
 export function TopBar({
   canGoBack,
   canGoForward,

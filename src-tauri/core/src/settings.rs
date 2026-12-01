@@ -1,7 +1,3 @@
-//! User preferences in one JSON file under the XDG config home (on Windows `config\settings.json`
-//! in Local AppData). Config, not data, so it survives deleting app data. Written atomically; a
-//! corrupt file is moved aside, not reset, as in `timers.rs`.
-
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -17,8 +13,6 @@ use crate::APP_IDENTIFIER;
 
 const FILE_NAME: &str = "settings.json";
 
-/// 0 means keep everything. Anything else is a day count, clamped to a decade
-/// so a typo cannot ask the sweeper to walk a table for a century.
 pub const MAX_RETENTION_DAYS: u32 = 3650;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -78,7 +72,6 @@ pub enum NotificationPlacement {
     BottomRight,
 }
 
-/// Reminds once per current stopwatch run, rather than accumulated time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StopwatchReminder {
@@ -103,8 +96,6 @@ pub enum AiSuggest {
     CategoryProject,
 }
 
-/// Which language model suggests categories; one is active at a time and none is ever swapped in
-/// for another on the user's behalf. Apple's model exists only on a Mac.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AiLlm {
@@ -123,8 +114,6 @@ impl Default for AiLlm {
     }
 }
 
-/// Auto-accept thresholds below this would approve too many wrong entries to
-/// be useful; the UI offers 85-99.
 pub const MIN_AUTO_ACCEPT_PERCENT: u8 = 50;
 pub const MAX_AUTO_ACCEPT_PERCENT: u8 = 100;
 const MAX_CUSTOM_PROMPT_CHARS: usize = 1_000;
@@ -307,8 +296,6 @@ pub const MAX_BREAK_MESSAGE_CHARS: usize = 120;
 pub const MAX_SCHEDULED_BREAKS: usize = 12;
 const MAX_SCHEDULE_LABEL_CHARS: usize = 40;
 
-/// Days a scheduled break repeats on. Interval reminders have no days of
-/// their own: tracking hours alone decide when they fire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Weekdays {
@@ -406,8 +393,6 @@ pub struct BreakSettings {
     pub enabled: bool,
     pub work_minutes: u16,
     pub break_minutes: u16,
-    /// The reminder's snooze button snoozes for this long; its chevron offers
-    /// every length in `SNOOZE_CHOICES`.
     pub snooze_minutes: u16,
     pub message: String,
     pub pause_stopwatches: bool,
@@ -443,8 +428,6 @@ impl BreakSettings {
             .chars()
             .take(MAX_BREAK_MESSAGE_CHARS)
             .collect();
-        // Cutting at the limit can leave a trailing space; normalizing must
-        // be idempotent or the value changes on every reload.
         self.message = message.trim_end().to_string();
         self.schedules.truncate(MAX_SCHEDULED_BREAKS);
         self.schedules = self
@@ -456,8 +439,6 @@ impl BreakSettings {
     }
 }
 
-/// Every field is `#[serde(default)]`, so a settings file written by an older
-/// build loads with new fields defaulted instead of failing to parse.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -470,14 +451,10 @@ pub struct Settings {
     pub retention_days: u32,
     pub ai_suggest: AiSuggest,
     pub ai_llm: AiLlm,
-    /// File name of a GGUF in the models folder (`paths::MODELS_DIR`), used when `ai_llm` is `local`.
     pub local_model: Option<String>,
-    /// Approve an entry without review when every suggested field clears
-    /// `auto_accept_percent`.
     pub auto_accept: bool,
     pub auto_accept_percent: u8,
     pub ai_custom_prompt: String,
-    /// Expected work hours per week. A day's target is a fifth of it.
     pub weekly_target_hours: u16,
     pub tracking_hours: TrackingHours,
     pub breaks: BreakSettings,
@@ -511,8 +488,6 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// The only place a value is allowed in. Keeps persistence and validation
-    /// in one spot so a command can never write something unloadable.
     fn normalized(mut self) -> Self {
         self.retention_days = self.retention_days.min(MAX_RETENTION_DAYS);
         self.weekly_target_hours = self.weekly_target_hours.clamp(1, MAX_WEEKLY_TARGET_HOURS);
@@ -539,14 +514,9 @@ impl Settings {
     }
 }
 
-/// `$XDG_CONFIG_HOME/openrize`, else `$HOME/.config/openrize` (not Tauri's `app_config_dir`: every
-/// platform uses `.config`). Windows ignores `HOME` (only Git Bash sets it) and uses the `config`
-/// folder in Local AppData; the first call moves a legacy settings file there (`migrate_legacy`).
 pub fn config_dir() -> PathBuf {
     let env = ConfigEnv::from_process();
     let dir = env.resolve(cfg!(windows));
-    // An explicit XDG_CONFIG_HOME is an isolated instance (dev scripts, tests):
-    // never pull the user's real settings into it.
     if cfg!(windows) && !env.has_xdg() {
         static MIGRATED: Once = Once::new();
         MIGRATED.call_once(|| migrate_legacy(&dir, &env.legacy_dirs()));
@@ -559,9 +529,6 @@ struct ConfigEnv {
     xdg: Option<OsString>,
     home: Option<OsString>,
     userprofile: Option<OsString>,
-    /// Windows Local AppData (`%LOCALAPPDATA%`): settings live in the app's
-    /// folder inside it, per-user and never synced. Its `openrize` folder is
-    /// the installed app, so a settings file there is only ever a legacy one.
     local: Option<PathBuf>,
     roaming: Option<PathBuf>,
 }
@@ -610,9 +577,6 @@ impl ConfigEnv {
         base.join("openrize")
     }
 
-    /// Where earlier Windows builds kept settings: roaming, `%LOCALAPPDATA%\openrize` (the
-    /// installer's folder, so only its settings file is taken), and the profile (written by the
-    /// app, or by `rize` from Git Bash). `migrate_legacy` takes the most recently written.
     fn legacy_dirs(&self) -> Vec<PathBuf> {
         let mut dirs: Vec<PathBuf> = self
             .roaming
@@ -629,15 +593,10 @@ impl ConfigEnv {
     }
 }
 
-/// What a config directory can hold. Anything else in a legacy directory is
-/// not ours (it may be a checkout named `openrize`) and stays put.
 fn is_config_file(name: &str) -> bool {
     name == FILE_NAME || name.starts_with("settings.corrupt-")
 }
 
-/// Moves settings from the newest legacy directory that has any into `dir`, only when `dir` has
-/// none, then removes it once empty. Safe if the app and `rize` start together: files are copied
-/// privately, then hard-linked into place, which never overwrites. Failures are logged, not fatal.
 fn migrate_legacy(dir: &Path, legacy_dirs: &[PathBuf]) {
     if dir.join(FILE_NAME).exists() {
         return;
@@ -668,7 +627,6 @@ fn move_config_files(source: &Path, dir: &Path) -> io::Result<()> {
         .filter_map(|entry| entry.file_name().into_string().ok())
         .filter(|name| is_config_file(name))
         .collect();
-    // settings.json goes last: its arrival is what tells other starters to skip.
     names.sort_by_key(|name| name == FILE_NAME);
     for name in names {
         let from = source.join(&name);
@@ -678,8 +636,6 @@ fn move_config_files(source: &Path, dir: &Path) -> io::Result<()> {
         let _ = fs::remove_file(&staging);
         match published {
             Ok(()) => {}
-            // Another process published it first: theirs is the same content,
-            // so only our source remains to remove.
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound && to.exists() => {}
             Err(error) => return Err(error),
@@ -689,7 +645,6 @@ fn move_config_files(source: &Path, dir: &Path) -> io::Result<()> {
             _ => {}
         }
     }
-    // Fails, as wanted, unless the directory is empty.
     let _ = fs::remove_dir(source);
     Ok(())
 }
@@ -699,15 +654,12 @@ pub struct SettingsStore {
     settings: Settings,
 }
 
-/// Runs in every webview before the page's scripts, seeding the `localStorage` copy of the saved
-/// theme and shape that `index.html` paints from. An existing copy is left alone (`applyAppearance`
-/// in `src/lib/settings.ts` owns the keys). Read-only; `load` still quarantines a bad file.
+// See docs/adr/0008-appearance-prepaint.md
 pub fn appearance_init_script(dir: &Path) -> String {
     let settings = fs::read(dir.join(FILE_NAME))
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Settings>(&bytes).ok())
         .unwrap_or_default();
-    // The enums serialize to quoted JSON strings, which are valid JS literals.
     let theme = serde_json::to_string(&settings.theme).unwrap_or_default();
     let shape = serde_json::to_string(&settings.shape).unwrap_or_default();
     format!(
@@ -752,9 +704,6 @@ impl SettingsStore {
         Ok(self.snapshot())
     }
 
-    /// Sets one field by its camelCase path (`breaks.enabled`), leaving every
-    /// other field as stored, so a change made elsewhere a moment earlier is
-    /// never written back over. The value must have the field's type.
     pub fn patch(&mut self, key: &str, value: serde_json::Value) -> Result<Settings, String> {
         let mut document = serde_json::to_value(&self.settings).map_err(|e| e.to_string())?;
         let parts: Vec<&str> = key.split('.').collect();
@@ -1103,7 +1052,6 @@ mod tests {
         fs::write(corrupt.join(FILE_NAME), "not json").unwrap();
         let script = appearance_init_script(&corrupt);
         assert!(script.contains("\"dark\""));
-        // Reading must not quarantine the file; `load` owns that.
         assert!(corrupt.join(FILE_NAME).exists());
     }
 
@@ -1317,9 +1265,6 @@ mod tests {
         assert_eq!(env.resolve(false), PathBuf::from("/x/openrize"));
 
         let env = ConfigEnv { xdg: os(""), ..env };
-        // HOME (set by Git Bash) must not move Windows off the local dir, and
-        // neither roaming (synced off the machine) nor the installer's own
-        // `openrize` folder is where settings go.
         assert_eq!(
             env.resolve(true),
             PathBuf::from("/local/com.offlinestudios.openrize/config")
@@ -1453,7 +1398,6 @@ mod tests {
         assert_eq!(fs::read_to_string(new.join(FILE_NAME)).unwrap(), "new");
         assert_eq!(fs::read_to_string(legacy.join(FILE_NAME)).unwrap(), "old");
 
-        // A directory that is really something else keeps its other files.
         fs::remove_file(new.join(FILE_NAME)).unwrap();
         fs::write(legacy.join("README.md"), "mine").unwrap();
         migrate_legacy(&new, std::slice::from_ref(&legacy));

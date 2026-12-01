@@ -1,11 +1,6 @@
-//! macOS: `~/.local/bin/rize` is a symlink to the `rize` bundled next to the app
-//! executable. An installed app checks it at every launch, so a removed link
-//! heals itself; a file or a link that is not the app's own is never replaced.
-
 use std::path::Path;
 
 pub fn install_bundled_cli() {
-    // Dev and drive builds must never write the developer's real link.
     if cfg!(debug_assertions) {
         return;
     }
@@ -43,8 +38,6 @@ pub fn install_bundled_cli() {
     }
 }
 
-/// A build folder, a mounted disk image and an App Translocation copy are not
-/// installs: a link into one would dangle, or name whatever is mounted there next.
 fn is_installed(exe: &Path) -> bool {
     !exe.starts_with("/Volumes")
         && !exe.components().any(|part| {
@@ -53,8 +46,6 @@ fn is_installed(exe: &Path) -> bool {
         })
 }
 
-/// Whether a link's target is the `rize` inside an OpenRize app bundle, which
-/// only this app (or `rize install-path` from one) puts there.
 fn is_app_link(target: &Path) -> bool {
     target.ends_with("Contents/MacOS/rize")
         && target

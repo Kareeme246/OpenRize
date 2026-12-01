@@ -1,7 +1,3 @@
-//! What the user is looking at: frontmost app, window title and browser URL, plus the OS hooks the
-//! sampler needs. Each platform file provides the same items (`read_active_window`, `user_is_away`,
-//! `idle_ms`, `AppNapAssertion`, `register_sleep_listeners`); `unsupported.rs` captures nothing.
-
 #[cfg_attr(target_os = "macos", path = "capture/macos.rs")]
 #[cfg_attr(windows, path = "capture/windows.rs")]
 #[cfg_attr(
@@ -13,7 +9,6 @@ mod platform;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod title;
 
-// Compiled for tests everywhere, so the checks are run off Windows too.
 #[cfg(any(windows, test))]
 #[path = "capture/windows/claims.rs"]
 mod window_claims;
@@ -24,7 +19,6 @@ pub use platform::{
 
 pub use openrize_core::capture::WindowSample;
 
-/// Actual system power transitions, not display sleep or session locking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PowerEvent {
     Suspend,

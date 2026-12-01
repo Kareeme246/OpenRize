@@ -22,9 +22,6 @@ export type TimerDropTarget =
 const LOOSE = "";
 const keyOf = (list: string | null): string => list ?? LOOSE;
 
-/** Native grip dragging keeps the layout still until drop. Menu moves use FLIP
- * once the authoritative order arrives, so both neighbours visibly swap. A
- * card dragged into another list moves to that section at the slot shown. */
 export function useTimerReorder(api: TimersApi, lists: TimerList[]) {
   const scrollRef = useRef<HTMLElement>(null);
   const cardElements = useRef(new Map<string, HTMLElement>());
@@ -64,8 +61,6 @@ export function useTimerReorder(api: TimersApi, lists: TimerList[]) {
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") clearDrag();
     };
-    // WebKit can report null relatedTarget when crossing a child. Only a
-    // viewport exit clears here; the list handler covers leaving the list.
     const leaveWindow = (event: globalThis.DragEvent) => {
       if (
         event.relatedTarget === null &&
@@ -171,8 +166,6 @@ export function useTimerReorder(api: TimersApi, lists: TimerList[]) {
     const container = list && listElements.current.get(keyOf(list.key));
     if (!list || !container) return;
     const bounds = container.getBoundingClientRect();
-    // Keep the padded drop zones above/below the lists, but clear immediately
-    // when the pointer leaves them sideways, even inside the scroll area.
     if (x < bounds.left || x > bounds.right) {
       clearTarget();
       return;
@@ -199,8 +192,6 @@ export function useTimerReorder(api: TimersApi, lists: TimerList[]) {
       if (insertion === null) return;
       next = { list: list.key, empty: false, ...insertion };
     }
-    // No DOM movement during dragging and no state update for an unchanged
-    // slot, including child dragenter events and the 1 Hz timer refresh.
     const current = targetRef.current;
     if (current?.list === next.list && current.slot === next.slot) return;
     targetRef.current = next;
@@ -241,7 +232,6 @@ export function useTimerReorder(api: TimersApi, lists: TimerList[]) {
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.dropEffect = "move";
     const rect = card.getBoundingClientRect();
-    // Capture the full, opaque card, not the grip, SVG or a text selection.
     event.dataTransfer.setDragImage(
       card,
       event.clientX - rect.left,
@@ -267,8 +257,6 @@ export function useTimerReorder(api: TimersApi, lists: TimerList[]) {
   const onDragLeave = (event: DragEvent<HTMLElement>) => {
     const next = event.relatedTarget;
     if (next instanceof Node && event.currentTarget.contains(next)) return;
-    // Some WebKit child transitions have no relatedTarget. Hit-test before
-    // clearing so crossing the ring, label or menu cannot blink the line.
     const underPointer = document.elementFromPoint(
       event.clientX,
       event.clientY,

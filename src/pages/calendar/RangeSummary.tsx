@@ -27,9 +27,7 @@ export function RangeSummary({
   topApps,
 }: RangeSummaryProps) {
   const progress = targetMs > 0 ? workMs / targetMs : 0;
-  // Under a minute reads as "0m", which only adds noise to a ranked list.
   const ranked = (topApps ?? []).filter((app) => app.ms >= 60_000);
-  // Folding a single app into "Other" would only hide its name.
   const keep = ranked.length > TOP_APPS + 1 ? TOP_APPS : ranked.length;
   const apps = ranked.slice(0, keep);
   const rest = ranked.slice(keep);

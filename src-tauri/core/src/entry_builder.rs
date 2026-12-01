@@ -31,7 +31,6 @@ pub struct SegmentInput {
     pub started_at: u64,
     pub ended_at: Option<u64>,
     pub entry_id: Option<String>,
-    /// Captured in a private window: its title never reaches a description.
     #[serde(default)]
     pub private: bool,
 }
@@ -56,9 +55,6 @@ pub struct BuiltTimeEntry {
     pub segment_ids: Vec<i64>,
 }
 
-/// Folds activity segments into sessions, a reviewable entry each. Only a gap over the short-break
-/// threshold splits; the live last session is `building`, closed ones `pending`, ones under the
-/// minimum are dropped. Frozen entries (kept or user-deleted) are never rebuilt: ids stay stable.
 pub fn build_entries(
     segments: &[SegmentInput],
     frozen_entries: &[BuiltTimeEntry],
@@ -128,8 +124,6 @@ pub fn build_entries(
     results
 }
 
-/// Whether a kept entry holds any of the time from `from` to `to`; a session never runs through
-/// one.
 fn holds_time_between(frozen_entries: &[BuiltTimeEntry], from: u64, to: u64) -> bool {
     frozen_entries
         .iter()
@@ -154,9 +148,6 @@ fn push_closed(
     }
 }
 
-/// Whether a frozen entry already accounts for a segment: linked to it, or inside its span. Inside
-/// a deleted entry's span only unlinked segments count (a segment another entry owns is that
-/// entry's).
 fn belongs_to_frozen(
     seg: &SegmentInput,
     frozen_ids: &HashSet<&str>,
@@ -174,8 +165,6 @@ fn belongs_to_frozen(
         return false;
     }
     let seg_end = seg.ended_at.unwrap_or(now).max(seg.started_at + 1);
-    // One owner per minute: capture does not start a session inside time an
-    // entry already holds, even a manual one dragged over the live session.
     frozen_entries
         .iter()
         .any(|fe| seg.started_at < fe.ended_at && seg_end > fe.started_at)
@@ -187,8 +176,6 @@ fn create_entry_from_segments(
     now: u64,
     claimed: &mut HashSet<String>,
 ) -> BuiltTimeEntry {
-    // Reuse the id an earlier build gave these segments, unless an earlier
-    // entry in this build already took it.
     let id = segments
         .iter()
         .filter_map(|s| s.entry_id.as_ref())
@@ -240,11 +227,7 @@ fn generate_description(segments: &[&SegmentInput]) -> String {
             .saturating_sub(seg.started_at);
         *app_counts.entry(seg.app.clone()).or_insert(0) += dur;
 
-        // What a private window showed is not written into the entry, which
-        // outlives the segment's detail.
         let clean_title = if seg.private { "" } else { seg.title.trim() };
-        // A title equal to the app name is dropped as uninformative; titles are capped at 3 per
-        // app.
         if !clean_title.is_empty() && clean_title != seg.app {
             let list = titles_by_app.entry(seg.app.clone()).or_default();
             if !list.contains(&clean_title.to_string()) && list.len() < 3 {
@@ -310,8 +293,6 @@ mod tests {
 
     #[test]
     fn a_session_never_runs_through_a_kept_entry() {
-        // Activity either side of a short hand-made entry: one session would
-        // swallow it, so the entry splits the activity in two.
         let segments = vec![
             make_seg(1, "Code", "a", "activity", 0, 6 * MIN),
             make_seg(2, "Code", "b", "activity", 8 * MIN, 14 * MIN),
@@ -408,8 +389,6 @@ mod tests {
 
     #[test]
     fn a_watched_show_broken_by_short_gaps_is_one_session() {
-        // Zen in front the whole time, with a glance at another app and
-        // short idle stretches: one session over the real wall-clock range.
         let segs = vec![
             make_seg(1, "Zen", "", "activity", 0, 40 * MIN),
             make_seg(2, "Finder", "Desktop", "activity", 40 * MIN, 41 * MIN),
@@ -431,7 +410,6 @@ mod tests {
     fn an_uncaptured_gap_of_five_minutes_ends_the_session() {
         let segs = vec![
             make_seg(1, "Code", "main.rs", "activity", 0, 10 * MIN),
-            // Nothing captured (asleep, capture paused) for 6 minutes.
             make_seg(2, "Safari", "docs.rs", "activity", 16 * MIN, 20 * MIN),
         ];
         let entries = build_entries(&segs, &[], &EntrySettings::default(), 20 * MIN);
@@ -494,9 +472,6 @@ mod tests {
 
     #[test]
     fn zero_length_segments_never_become_entries() {
-        // The segment left open when the app quit is closed at its own
-        // start. It carries no time, so it must not mint an entry on every
-        // rebuild after the session before it froze.
         let frozen = frozen_entry("closed", 0, 10 * MIN, "pending");
         let mut segs = vec![
             make_seg(1, "Code", "main.rs", "activity", 0, 10 * MIN),

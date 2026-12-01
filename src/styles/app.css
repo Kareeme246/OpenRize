@@ -2,7 +2,6 @@
 
 @custom-variant sharper (:where(:root[data-shape="sharper"]) &);
 
-/* Semantic tokens: components use these, never raw colours. Dark is default; accents set at runtime. */
 :root {
   --ui-scale: 1;
   font-size: calc(16px * var(--ui-scale));
@@ -80,7 +79,6 @@
   --ui-scale: 1.2;
 }
 
-/* Arbitrary pixel type ignores the root rem size, so scale it by --ui-scale. */
 .text-\[9px\] { font-size: calc(9px * var(--ui-scale)); }
 .text-\[9\.5px\] { font-size: calc(9.5px * var(--ui-scale)); }
 .text-\[10px\] { font-size: calc(10px * var(--ui-scale)); }
@@ -240,8 +238,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Clear window: the card draws its own rounded corners, and macOS shades
-   from its shape. */
 html.pulse-window,
 html.pulse-window body,
 html.reminder-window,
@@ -258,9 +254,6 @@ html.reminder-window body {
   }
 }
 
-/* Slim scrollbars. ::-webkit-scrollbar styles Chromium and WebKit; Chromium
-   121+ ignores it once scrollbar-width/color are set, so those apply only
-   where unsupported (Firefox). */
 @supports not selector(::-webkit-scrollbar) {
   * {
     scrollbar-width: thin;
@@ -527,7 +520,6 @@ html.reminder-window body {
   }
 }
 
-/* Sharper shape: panels become edge-to-edge bands. Unlayered rules win over the panel's utilities. */
 :root {
   --gutter: 1.25rem;
 }
@@ -615,8 +607,6 @@ html.reminder-window body {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 
-/* Only the grip starts a timer drag, including in WebKit. Keep text fields
-   editable without letting text, links or SVG descendants become the source. */
 .timer-card,
 .timer-card * {
   -webkit-user-drag: none;

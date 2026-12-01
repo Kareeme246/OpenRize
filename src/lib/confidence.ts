@@ -1,9 +1,3 @@
-/**
- * Confidence bands, shown with a label and a meter, never colour alone.
- * Thresholds mirror src-tauri/src/ai/mod.rs: at or above `PREFILL` the AI
- * pre-selects.
- */
-
 export type Band = "high" | "medium" | "low";
 
 export const HIGH = 0.85;
@@ -38,10 +32,6 @@ export function percent(confidence: number): string {
   return `${Math.round(confidence * 100)}%`;
 }
 
-/**
- * The weaker of an entry's field confidences, since it auto-approves only when
- * both clear the threshold.
- */
 export function entryConfidence(
   category?: number,
   project?: number,

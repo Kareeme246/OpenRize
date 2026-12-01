@@ -1,5 +1,3 @@
-/** Shared by Day and Week. Day uses elapsed hours since 5 AM (a DST day is 23 or 25 hours); Week shares one gutter across columns, so it uses wall-clock hours. */
-
 export type Placement = "elapsed" | "wall";
 
 const HOUR_MS = 3_600_000;
@@ -15,7 +13,6 @@ export function hourOffset(
   const date = new Date(ms);
   const midnight = new Date(date);
   midnight.setHours(0, 0, 0, 0);
-  // An entry ending at the next midnight ends at hour 24, not hour 0.
   const dayShift = Math.round((midnight.getTime() - dayStart) / (24 * HOUR_MS));
   return (
     dayShift * 24 +

@@ -1,7 +1,3 @@
-//! Whether the first-run permissions screen has been dealt with (allowed or
-//! skipped). Kept as a marker file next to the settings, not in them: it is
-//! about this install, not a preference the CLI should list.
-
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,9 +19,6 @@ fn mark_done_in(dir: &Path) -> io::Result<()> {
     openrize_core::private_fs::write(&marker(dir), b"")
 }
 
-/// A dev build asked to see the screen again. Kept in memory, never by deleting
-/// the marker: config_dir() is shared with the installed app when XDG_CONFIG_HOME
-/// is unset, so removing it would change the release app too.
 #[derive(Default)]
 pub struct Rerun(AtomicBool);
 
@@ -47,8 +40,6 @@ fn needed(rerun: bool, dir: &Path) -> bool {
     rerun || !is_done_in(dir)
 }
 
-/// Whether the screen may still be shown. Existing installs have no marker, so
-/// they see it once after the update, and only if Accessibility is off.
 #[tauri::command]
 pub fn onboarding_needed(rerun: tauri::State<'_, Rerun>) -> bool {
     needed(rerun.is_set(), &config_dir())

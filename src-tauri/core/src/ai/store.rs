@@ -20,13 +20,9 @@ const RETRY_BASE_MS: u64 = 30_000;
 pub const RULE_SUGGESTION_MIN: u32 = 3;
 pub const KIND_CALIBRATION: &str = "calibration";
 const CALIBRATION_WINDOW: u32 = 2_000;
-/// An auto-approved suggestion nobody corrected within this long counts as
-/// accepted. Without it, calibration would only ever hear about the
-/// auto-approvals that were wrong.
 pub const AUTO_TRUSTED_AFTER_MS: u64 = 24 * 60 * 60 * 1000;
 const ARTIFACT_HISTORY: u32 = 20;
 const LEARNING_RESET_KEY: &str = "ai_learning_reset_at";
-/// The embed model the worker last saw, or `NO_EMBEDDER`. Describes this machine, so a learned-data reset keeps it.
 const EMBEDDER_KEY: &str = "ai_embedder";
 pub const NO_EMBEDDER: &str = "none";
 
@@ -44,9 +40,6 @@ pub struct Job {
     pub attempts: u32,
 }
 
-/// Queues (or re-queues) a job. A classify job also moves a pending entry to `processing`.
-/// An embed job is skipped once the worker recorded that there is no embedder (unknown still
-/// queues); it is read from the database because the CLI enqueues with the app closed.
 pub fn enqueue(conn: &Connection, entry_id: &str, kind: &str, now: u64) -> Result<()> {
     if kind == JOB_EMBED && embedder(conn)?.as_deref() == Some(NO_EMBEDDER) {
         return Ok(());
@@ -353,7 +346,6 @@ pub fn latest_suggestions(conn: &Connection, entry_id: &str) -> Result<Vec<Field
         })
         .map_err(err)?;
     let mut list: Vec<FieldSuggestion> = rows.collect::<rusqlite::Result<_>>().map_err(err)?;
-    // Two rows can share a millisecond only in tests; keep one per field.
     list.dedup_by(|a, b| a.field == b.field);
     Ok(list)
 }
@@ -446,8 +438,6 @@ pub fn record_rejection(
     Ok(rejected)
 }
 
-/// A later edit that moves an approved entry to another value also turns an accepted or
-/// auto-approved suggestion into `changed`.
 pub fn record_edit(
     conn: &Connection,
     entry_id: &str,
@@ -496,8 +486,6 @@ pub fn embedder(conn: &Connection) -> Result<Option<String>> {
     .map_err(err)
 }
 
-/// Records the embed model (`None` for no embedder). Returns whether it changed; becoming
-/// `none` also drops the embed jobs that would only fail.
 pub fn set_embedder(conn: &Connection, model: Option<&str>) -> Result<bool> {
     let value = model.unwrap_or(NO_EMBEDDER);
     if embedder(conn)?.as_deref() == Some(value) {
@@ -519,9 +507,6 @@ pub fn set_embedder(conn: &Connection, model: Option<&str>) -> Result<bool> {
     Ok(true)
 }
 
-/// The suggestions calibration learns from: model (non-rule) suggestions
-/// since the last reset with a user verdict, plus auto-approvals that stood
-/// for `AUTO_TRUSTED_AFTER_MS`. `?1` is the reset time, `?2` the trust cutoff.
 const VERDICTS: &str = "FROM suggestions s JOIN time_entries e ON e.id = s.entry_id
      WHERE s.deleted_at IS NULL AND e.deleted_at IS NULL
        AND s.engine != 'rules' AND s.raw_confidence IS NOT NULL AND s.created_at >= ?1
@@ -656,7 +641,6 @@ pub fn upsert_embedding(
     .map_err(err)
 }
 
-/// A vector cached for reuse only stands in for the same text embedded by the same model.
 pub fn embedding_for(
     conn: &Connection,
     entry_id: &str,
@@ -673,8 +657,6 @@ pub fn embedding_for(
     .map_err(err)
 }
 
-/// One entry whose vector an older embedder produced. `features` is the text it was embedded from,
-/// so re-embedding it again needs no segments.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StaleEmbedding {
     pub entry_id: String,
@@ -682,8 +664,6 @@ pub struct StaleEmbedding {
     pub text_hash: String,
 }
 
-/// Vectors that do not belong to `model`, oldest entry first: what the background re-embed works
-/// through after the embedder changes.
 pub fn stale_embeddings(conn: &Connection, model: &str, limit: u32) -> Result<Vec<StaleEmbedding>> {
     let mut stmt = conn
         .prepare(
@@ -705,7 +685,6 @@ pub fn stale_embeddings(conn: &Connection, model: &str, limit: u32) -> Result<Ve
     rows.collect::<rusqlite::Result<_>>().map_err(err)
 }
 
-/// How much re-embedding is left before every vector came from `model`.
 pub fn stale_embedding_count(conn: &Connection, model: &str) -> Result<u32> {
     conn.query_row(
         "SELECT COUNT(*) FROM entry_embeddings v JOIN time_entries e ON e.id = v.entry_id
@@ -747,7 +726,6 @@ pub fn labeled_pool(
     rows.collect::<rusqlite::Result<_>>().map_err(err)
 }
 
-/// A rule's category is NULL when archived or deleted: the AI only suggests live categories.
 const LIVE_CATEGORY: &str = "CASE WHEN category_id IN (
     SELECT id FROM categories WHERE deleted_at IS NULL AND archived = 0
   ) THEN category_id END";
@@ -755,14 +733,10 @@ const LIVE_DEFAULT_CATEGORY: &str = "CASE WHEN default_category_id IN (
     SELECT id FROM categories WHERE deleted_at IS NULL AND archived = 0
   ) THEN default_category_id END";
 
-/// Enabled rules plus Apps page defaults (app/domain rules). A rule whose category is gone can
-/// still assign its project.
 pub fn load_rules(conn: &Connection) -> Result<Vec<Rule>> {
     let mut rules: Vec<Rule> = {
         let mut stmt = conn
             .prepare(&format!(
-                // Only active projects are offered to the AI, so a rule that
-                // names a completed or archived project sits out.
                 "SELECT id, match_kind, pattern, {LIVE_CATEGORY}, project_id, priority, origin FROM rules
                  WHERE deleted_at IS NULL AND enabled = 1
                    AND (project_id IS NULL OR project_id IN (
@@ -843,8 +817,6 @@ pub fn create_rule(
     Ok(id)
 }
 
-/// Offers "Always categorize figma.com as Design?" after `RULE_SUGGESTION_MIN` consistent
-/// corrections for the entry's dominant app or domain, when no rule or dismissal exists.
 pub fn rule_suggestion(
     conn: &Connection,
     entry_id: &str,
@@ -948,8 +920,6 @@ pub fn active_artifact(conn: &Connection, kind: &str) -> Result<Option<Artifact>
     .map_err(err)
 }
 
-/// Every trained version is recorded, including ones that lost the holdout
-/// comparison (`active = 0`), so Settings can show why a retrain didn't swap.
 pub fn insert_artifact(
     conn: &Connection,
     kind: &str,
@@ -1181,7 +1151,6 @@ mod tests {
             embedding_for(&conn, "e1", "hash-a", "old@r1-00000000").unwrap(),
             Some(vec![1.0, 0.0])
         );
-        // The other model's vector is not the same text's vector: it must be asked for again.
         assert_eq!(
             embedding_for(&conn, "e1", "hash-a", "new@r1-11111111").unwrap(),
             None

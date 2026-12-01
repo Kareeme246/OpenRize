@@ -1,8 +1,3 @@
-/**
- * R2 layout: openrize/releases/<version>/<installer>, .../manifest.json, openrize/current.json.
- * Import-free so Node can run it; the website has its own `parseManifest` copy, so keep the
- * format byte-identical.
- */
 export type OpenRizeTarget = "macos-arm64" | "windows";
 
 export interface ManifestBuild {
@@ -26,7 +21,6 @@ export const OPENRIZE_TARGETS: readonly OpenRizeTarget[] = [
 ];
 export const CURRENT_MANIFEST_KEY = "openrize/current.json";
 
-/** At most 64 characters, so a version can never build an over-long object key. */
 const VERSION = /^(?=.{1,64}$)\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$/;
 
 export function installerFor(

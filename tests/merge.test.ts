@@ -154,8 +154,6 @@ test("an overlap that ends exactly at midnight is one day's work", () => {
 });
 
 test("a neighbour on the other side of midnight is not a neighbour", () => {
-  // 23:58 to 23:59 sits a minute before midnight, and the neighbour starts
-  // 00:01: close enough to count as the same border, but a different day.
   const late = entry("late", midnight - 2 * MINUTE, midnight - MINUTE);
   const early = entry("early", midnight + MINUTE, midnight + 5 * MINUTE);
   const forwards = mergeCandidates([late, early], late, late.endedAt);
@@ -190,7 +188,6 @@ test("a recording entry is measured from its live edge", () => {
   const live = entry("live", at(10, 0), at(10, 10));
   live.status = "building";
   const after = entry("after", at(10, 22), at(10, 30));
-  // Ended-at trails the clock; only the live edge makes this a neighbour.
   const candidates = mergeCandidates([live, after], live, at(10, 20));
   assert.equal(candidates.next?.id, "after");
   assert.equal(candidates.nextGapMs, 2 * MINUTE);
@@ -278,7 +275,6 @@ test("the other entry shortcuts are unchanged", () => {
   assert.equal(key("s", { metaKey: true }), undefined);
   assert.equal(key("s", { altKey: true }), undefined);
   assert.equal(key("Escape"), "close");
-  // Only the platform's own modifier counts: Cmd on macOS, Ctrl elsewhere.
   const primary = PLATFORM === "macos" ? { metaKey: true } : { ctrlKey: true };
   const other = PLATFORM === "macos" ? { ctrlKey: true } : { metaKey: true };
   assert.equal(key("Enter", primary), "accept");

@@ -1,8 +1,3 @@
-/**
- * Publishes a release to the DOWNLOADS R2 bucket (--remote needs
- * CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID). Installers come from --dir
- * or the GitHub release; --promote rolls back, --purge drops the previous one.
- */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

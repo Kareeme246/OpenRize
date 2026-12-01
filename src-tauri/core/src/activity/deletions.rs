@@ -1,5 +1,3 @@
-//! Undoable deletions (one `history::Command`). Only the fields deletion changes are
-//! captured, so restoring a catalog link never overwrites later descriptions.
 use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
@@ -122,8 +120,6 @@ impl Deletion {
                 .map_err(|error| error.to_string())?;
             for segment in segments {
                 let mut segment = segment.map_err(|error| error.to_string())?;
-                // A live entry can be deleted, but undo must not revive an
-                // orphaned open segment after capture has moved on.
                 segment.ended_at.get_or_insert(now);
                 deletion.segments.push(segment);
             }
@@ -284,8 +280,6 @@ impl Deletion {
                     }
                 }
             }
-            // Recording may have resumed into a restored building entry. Do
-            // not redo against new or edited activity that undo cannot restore.
             for entry in self
                 .entries
                 .iter()
@@ -321,8 +315,6 @@ impl Deletion {
             } else {
                 (&entry.before, &entry.after)
             };
-            // Catalog links are frozen too: undo/redo cannot change an
-            // entry that has been approved since this deletion was recorded.
             if from != to
                 && conn
                     .query_row(
@@ -332,7 +324,6 @@ impl Deletion {
                     )
                     .optional()
                     .map_err(|error| error.to_string())?
-                    // Removed for good since (`purge_deleted_entries`).
                     .ok_or(conflict)?
             {
                 return Err(LOCKED.to_string());
@@ -411,7 +402,6 @@ impl Deletion {
     }
 }
 
-/// Captures what a deletion touches and applies it inside `tx`, refusing
 fn stage(
     tx: &Transaction,
     ids: &[String],
@@ -444,8 +434,6 @@ impl ActivityStore {
         Ok(())
     }
 
-    /// Runs the real staging then rolls back: nothing is written. An `Err` is the real deletion's
-    /// failure message.
     pub fn preview_deletion(
         &mut self,
         ids: &[String],
@@ -459,8 +447,6 @@ impl ActivityStore {
         Ok(preview)
     }
 
-    /// Deleting the live entry deletes the segment capture is writing; the
-    /// next tick opens a fresh one instead of writing into a missing row.
     pub(super) fn forget_deleted_segment(&mut self, deletion: &Deletion) {
         if self.current.as_ref().is_some_and(|current| {
             deletion

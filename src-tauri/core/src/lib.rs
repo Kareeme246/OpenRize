@@ -1,6 +1,3 @@
-//! OpenRize's data without Tauri: stores, schema, queries, reports, settings, paths and the `rize`
-//! protocol. The app and `rize` both link it; `rize` can edit the data while the app is closed.
-
 pub mod accounts;
 pub mod activity;
 pub mod ai;
@@ -20,7 +17,6 @@ pub mod rpc;
 pub mod settings;
 pub mod state;
 pub mod timers;
-// Compiled for tests everywhere, so its pure parts are checked off Windows too.
 #[cfg(any(windows, test))]
 pub mod user_path;
 
@@ -30,10 +26,8 @@ use models::TimeEntry;
 use rusqlite::{params_from_iter, types::Value, Connection, Row};
 use serde::{Deserialize, Serialize};
 
-/// The filter value meaning "no category / project / client".
 pub const NONE: &str = "none";
 pub const MAX_QUERY_ROWS: u32 = 5_000;
-/// Search terms past this are ignored rather than growing the query.
 const MAX_SEARCH_TERMS: usize = 8;
 
 pub const APP_KEY: &str = "COALESCE(NULLIF(s.domain, ''), s.app)";
@@ -44,16 +38,12 @@ fn err(error: rusqlite::Error) -> String {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct EntryFilter {
-    /// Entries that start in `[start_ms, end_ms)`. The builder splits entries
-    /// at local midnight, so a day range never cuts one in half.
     pub start_ms: u64,
     pub end_ms: u64,
     pub category_id: Option<String>,
     pub project_id: Option<String>,
-    /// A client id, or `none` for time with no client.
     pub client_id: Option<String>,
     pub app: Option<String>,
-    /// `pending` (anything not approved yet) or `approved`.
     pub status: Option<String>,
     pub billable: Option<bool>,
     pub search: Option<String>,
@@ -75,8 +65,6 @@ fn id_condition(column: &str, value: &Option<String>, sql: &mut Vec<String>, out
     }
 }
 
-/// Search terms, each a substring. `%` is dropped (a LIKE wildcard); `_` is kept, as matching any
-/// one character still matches the literal underscore meant.
 fn search_terms(search: &str) -> Vec<String> {
     search
         .split_whitespace()
@@ -87,8 +75,6 @@ fn search_terms(search: &str) -> Vec<String> {
 }
 
 impl EntryFilter {
-    /// WHERE conditions over `te` (time_entries) and `p`, its project, which
-    /// every query LEFT JOINs.
     pub fn clause(&self) -> Result<Clause, String> {
         if self.end_ms > i64::MAX as u64 {
             return Err("range exceeds the supported timestamp".to_string());
@@ -124,7 +110,6 @@ impl EntryFilter {
             sql.push("te.billable = ?".to_string());
             values.push((billable as i64).into());
         }
-        // The trigram index on window titles answers `LIKE '%term%'`.
         for term in search_terms(self.search.as_deref().unwrap_or("")) {
             let pattern = format!("%{term}%");
             sql.push(

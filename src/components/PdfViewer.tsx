@@ -9,10 +9,6 @@ type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
 
 let pdfjs: Promise<PdfJs> | undefined;
 
-/**
- * pdf.js is large and only invoices use it: a lazy chunk, with the worker in
- * the app bundle.
- */
 function loadPdfJs(): Promise<PdfJs> {
   pdfjs ??= (async () => {
     const [library, worker] = await Promise.all([
@@ -36,10 +32,6 @@ interface PdfViewerProps {
   placeholder?: string;
 }
 
-/**
- * Renders PDF bytes as paper. Each render finishes off-screen and is swapped in
- * whole, so live previews don't flicker. Never lays out or prices anything.
- */
 export function PdfViewer({
   bytes,
   stale = false,
@@ -60,7 +52,6 @@ export function PdfViewer({
     loadPdfJs()
       .then((library) => {
         if (cancelled) return undefined;
-        // pdf.js transfers the buffer to its worker, so hand it a copy.
         task = library.getDocument({ data: bytes.slice() });
         return task.promise;
       })
@@ -74,7 +65,6 @@ export function PdfViewer({
         current.current = task ?? null;
         setDoc(loaded);
         setError(null);
-        // Give the pages a moment to swap before releasing the old document.
         if (previous) window.setTimeout(() => void previous.destroy(), 1000);
       })
       .catch((cause: unknown) => {
@@ -233,7 +223,6 @@ function PdfPage({
       target.height = buffer.height;
       target.getContext("2d")?.drawImage(buffer, 0, 0);
     })().catch((cause: unknown) => {
-      // A render cancelled by a newer one is expected, not a failure.
       if (
         (cause as { name?: string })?.name !== "RenderingCancelledException"
       ) {

@@ -47,7 +47,6 @@ export function InvoiceList({
   const [deleting, setDeleting] = useState<InvoiceSummary | null>(null);
   const pressed = useRef<{ x: number; y: number } | null>(null);
 
-  // A drag that ends on the row (selecting text, say) is not a click on it.
   const remember = (event: MouseEvent): void => {
     pressed.current = { x: event.clientX, y: event.clientY };
   };
@@ -162,8 +161,6 @@ export function InvoiceList({
             </thead>
             <tbody>
               {shown.map((invoice) => (
-                // The whole row opens the invoice. Keyboard users get the same
-                // through the button in the first cell; its click bubbles here.
                 <tr
                   key={invoice.id}
                   className="cursor-pointer select-none border-line/60 border-b last:border-b-0 hover:bg-surface"

@@ -118,7 +118,6 @@ export function Calendar({ route, navigate }: CalendarProps) {
   const [reviewing, setReviewing] = useState(false);
   const [now, setNow] = useState(Date.now);
 
-  // Responses for a range the user already left are dropped.
   const rangeKey = `${scale}:${startMs}`;
   const shownKey = useRef(rangeKey);
   shownKey.current = rangeKey;
@@ -163,8 +162,6 @@ export function Calendar({ route, navigate }: CalendarProps) {
     }
   }, [scale, startMs, endMs, grid]);
 
-  /** Full load: rebuilds the range's entries from segments, which emits
-   * `entries-changed`, so `refresh` must not rebuild. */
   const load = useCallback(async (): Promise<void> => {
     const key = `${scale}:${startMs}`;
     setLoading(true);
@@ -309,8 +306,6 @@ export function Calendar({ route, navigate }: CalendarProps) {
     [review, advanceFrom],
   );
 
-  // Page shortcuts. The review sheet owns ⌘↵, ⌘⌫, S, and Esc; the panel
-  // owns 1–3, C, P, and E.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (isTyping(event.target)) return;
@@ -340,7 +335,6 @@ export function Calendar({ route, navigate }: CalendarProps) {
         !document.querySelector("dialog[open]")
       ) {
         event.preventDefault();
-        // Approved entries are locked: say so, the panel beside it has Unapprove.
         if (
           review.detail?.entry.id === review.selectedId &&
           isLocked(review.detail.entry)

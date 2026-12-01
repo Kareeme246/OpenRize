@@ -165,7 +165,6 @@ export function Timers({ api: propApi, revealTimer }: TimersProps = {}) {
         </div>
       </PageHeader>
 
-      {/* End padding: the last row scrolls clear of a bottom-right toast. */}
       <main
         ref={reorder.scrollRef}
         onDragEnter={reorder.onDragOver}
@@ -241,8 +240,6 @@ export function Timers({ api: propApi, revealTimer }: TimersProps = {}) {
                   aria-label={`Section ${section.name}`}
                   className="relative flex flex-col gap-1"
                 >
-                  {/* The gap above the first card is where a card drops out of
-                      its section. */}
                   {index === 0 && loose.length === 0 && (
                     <div
                       ref={(element) => {

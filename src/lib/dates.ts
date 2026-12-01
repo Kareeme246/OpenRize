@@ -1,8 +1,3 @@
-/**
- * Local-calendar arithmetic with `Date` setters, so a DST day is 23 or 25
- * hours, not a fixed 86 400 000 ms.
- */
-
 import type { CalendarScale } from "./types";
 
 export function localDateString(date: Date): string {
@@ -95,7 +90,6 @@ export function rangeFor(scale: CalendarScale, date: Date): DateRange {
   return { start, end: addMonths(start, 1) };
 }
 
-/** Calendar day begins at 5 AM local, including across DST transitions. */
 export function calendarDay(date: Date): Date {
   const start = startOfDay(date);
   start.setHours(5);

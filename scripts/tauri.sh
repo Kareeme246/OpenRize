@@ -13,11 +13,6 @@ fi
 
 if [[ "${1:-}" == "build" ]]; then
   shift
-  # Updater artifacts must be signed and only the release workflow holds the key; without it `tauri
-  # build` exits 1 after writing the installer. Configs merge in order, so a later caller --config
-  # wins.
-  # `--no-bundle` writes no artifacts, so it gets no override: the release workflow compiles that
-  # way without the key, then signs in `tauri bundle`, and the config is compiled into the binary.
   bundling=true
   for arg in "$@"; do
     if [[ "$arg" == "--" ]]; then

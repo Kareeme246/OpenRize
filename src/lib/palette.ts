@@ -1,8 +1,3 @@
-/**
- * The muted categorical palette. Entities without a colour of their own (apps,
- * clients) hash into it by name, so colour follows the entity, not its chart
- * rank.
- */
 export const PALETTE = [
   "#75a4e5",
   "#56c2b1",
@@ -25,10 +20,6 @@ function slotFor(key: string): number {
   return (hash >>> 0) % PALETTE.length;
 }
 
-/**
- * Colours for one chart's entities: each key starts at its hashed slot and
- * steps to the next free one on a clash; keys claim slots in name order.
- */
 export function assignColors(keys: Iterable<string>): Map<string, string> {
   const colors = new Map<string, string>();
   const taken = new Set<number>();

@@ -1,6 +1,3 @@
-//! What `rize` asks the app, and the envelope every answer comes back in. The same request runs in
-//! the app over IPC, or in `rize` itself (`crate::rpc`) with the app closed. References are what
-//! the person typed (an id, a name or a short id); the app resolves them.
 use std::io::{Read, Write};
 
 use serde::{Deserialize, Serialize};
@@ -12,13 +9,9 @@ use crate::models::{
 };
 use crate::EntryFilter;
 
-/// Bumped on an incompatible change to an operation or its answer, so an app and a `rize` that
-/// disagree stop at the version check instead of misreading each other.
+// See docs/adr/0036-cli-protocol.md
 pub const PROTOCOL_VERSION: u32 = 4;
-/// The `--json` envelope's version: adding a field keeps it; removing or renaming one bumps it.
 pub const SCHEMA_VERSION: u32 = 4;
-/// Why a command that changes nothing destructive cannot take `--dry-run`; core and `rize` share
-/// the words.
 pub const DRY_RUN_UNSUPPORTED: &str = "--dry-run only previews commands that delete, reset or rebuild; this one would run for real. Run it without --dry-run.";
 pub const MAX_REQUEST: usize = 1024 * 1024;
 pub const MAX_RESPONSE: usize = 64 * 1024 * 1024;
@@ -105,8 +98,6 @@ pub enum Operation {
     TimerTagPause {
         tag: String,
     },
-    /// Every section with every timer: `{ sections, timers }`. A section only
-    /// arranges timers on the page; the section answers below are the same.
     TimerSectionsList {},
     TimerSectionCreate {
         name: String,
@@ -231,9 +222,6 @@ pub enum Operation {
         value: Value,
     },
     Paths {},
-    /// What `operation` would change, without changing anything. Only commands `rize` confirms
-    /// (resets, deletes, rebuilds) can be previewed; anything else, or a nested preview, is
-    /// `INVALID_ARGUMENT`.
     Preview {
         operation: Box<Operation>,
     },

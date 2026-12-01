@@ -1,6 +1,3 @@
-//! Human output. `--json` prints the app's answer as is (see `redact`);
-//! everything here only formats it for a terminal.
-
 use chrono::{Local, TimeZone};
 use serde_json::Value;
 
@@ -12,14 +9,11 @@ use crate::{
 
 const PRIVATE_KEYS: [&str; 3] = ["title", "titles", "url"];
 
-/// The muted categorical palette in `src/lib/palette.ts`; a new project or
-/// category gets the color its name hashes to there.
 const PALETTE: [&str; 10] = [
     "#75a4e5", "#56c2b1", "#52b788", "#df84b5", "#e4817d", "#9aa6b4", "#bfa181", "#707bf0",
     "#66b1df", "#9b87df",
 ];
 
-/// FNV-1a over UTF-16 code units, as `slotFor` in `src/lib/palette.ts`.
 pub fn color_for(name: &str) -> String {
     let mut hash: u32 = 0x811c9dc5;
     for unit in name.encode_utf16() {
@@ -42,9 +36,6 @@ pub fn redact(value: &mut Value) {
     }
 }
 
-/// Stored text (window titles, names, descriptions) can carry terminal escape
-/// sequences, so no control character in it reaches the terminal: line breaks
-/// and tabs become spaces, every other C0, DEL and C1 control a visible mark.
 pub fn plain(text: &str) -> String {
     text.chars()
         .map(|character| match character {
@@ -55,8 +46,6 @@ pub fn plain(text: &str) -> String {
         .collect()
 }
 
-/// `plain` over every string and key, so each print below is safe whichever
-/// helper it goes through.
 fn sanitize(value: &mut Value) {
     match value {
         Value::String(text) => *text = plain(text),

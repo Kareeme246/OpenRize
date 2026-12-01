@@ -1,6 +1,3 @@
-//! Installer behavior with local release fixtures. Apple codesign checks are
-//! tested both with a recorded mock and against macOS's real `/usr/bin/codesign`,
-//! which must reject a CLI that OpenRize did not sign and notarize.
 #![cfg(target_os = "macos")]
 
 use std::fs;
@@ -227,7 +224,6 @@ fn download_and_apple_verification_fail_closed() {
 
 #[test]
 fn real_codesign_rejects_a_cli_openrize_did_not_notarize() {
-    // The locally built CLI carries only the linker's ad-hoc signature.
     let fixture = Fixture::new();
     fs::remove_file(fixture.mocks.join("codesign")).unwrap();
     let output = fixture.run(fixture.command());
@@ -246,7 +242,6 @@ fn release_without_the_cli_or_a_valid_archive_fails_without_installation() {
         if corrupt {
             fs::write(fixture.assets.join(ASSET), b"not a valid archive").unwrap();
         } else {
-            // Releases before the CLI shipped carry only the desktop app.
             fs::remove_file(fixture.assets.join("openrize.app/Contents/MacOS/rize")).unwrap();
             pack(&fixture.assets);
         }
@@ -285,7 +280,6 @@ fn existing_executable_and_symlink_are_never_replaced() {
 fn pinned_version_custom_destination_and_invalid_inputs() {
     let fixture = Fixture::new();
     let destination = fixture.root.join("custom bin");
-    // A pin is only honoured when the release holds that version of the CLI.
     let mut command = fixture.command();
     command
         .arg("--dir")

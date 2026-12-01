@@ -22,7 +22,6 @@ export interface ClientRollup {
   rangeMs: number;
   unbilledMs: number;
   unbilledEntries: number;
-  /** What the ready-to-bill time comes to at each project's rate, in the client's currency; projects with no rate are left out. */
   unbilledAmount: number;
   unpriced: boolean;
   lastActivity?: number;
@@ -31,7 +30,6 @@ export interface ClientRollup {
   outstandingCents: number;
 }
 
-/** Rolls project stats and invoices up to their client. Deleted projects and invoice drafts and voids are not counted as work billed. */
 export function rollupClients(
   clients: Client[],
   projects: Project[],

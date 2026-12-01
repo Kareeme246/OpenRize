@@ -1,6 +1,3 @@
-//! The open stores one process works on, and the lock that makes it the only one: the app holds it
-//! for its life, `rize` for one request while the app is closed.
-
 use std::fs::{File, TryLockError};
 use std::io;
 use std::path::Path;
@@ -23,27 +20,17 @@ pub const NO_DATA: &str =
 pub struct AppState {
     pub store: Mutex<TimerStore>,
     pub activity: Mutex<ActivityStore>,
-    /// Read-only-by-convention connection to the same database, off the writer's mutex so a query
-    /// never blocks the sampler's tick (activity.rs, decision A6).
     pub activity_reader: Mutex<Connection>,
-    /// Whether an OpenRize window (main or the Pulse panel) is focused; drives the push cadence to
-    /// the frontend, not the sampling rate.
     pub foreground: AtomicBool,
     pub settings: Mutex<SettingsStore>,
 }
 
 impl AppState {
-    /// Opens every store in `dir`, creating and migrating the database as
-    /// needed. Only the app does this. The caller must hold the stores' lock
-    /// (`lock_stores`): loading closes any segment left open.
     pub fn load(dir: &Path) -> Result<Self, String> {
         let activity = ActivityStore::load(dir)?;
         Self::with(dir, activity)
     }
 
-    /// Opens the stores the app already made, for `rize` with the app closed. Creates and migrates
-    /// nothing: a missing database or another schema version means this `rize` does not match the
-    /// app. The caller must hold the stores' lock.
     pub fn open_existing(dir: &Path) -> Result<Self, ApiError> {
         let path = dir.join(DB_FILE);
         if !path.is_file() {
@@ -99,8 +86,6 @@ impl AppState {
     }
 }
 
-/// Holds the stores for this process. `wait` blocks until a `rize` edit finishes (the app at
-/// launch); otherwise `None` means another process has them. Only the lock file is created.
 pub fn lock_stores(data_dir: &Path, wait: bool) -> io::Result<Option<File>> {
     let file = crate::private_fs::open(&data_dir.join(paths::LOCK_FILE), false)?;
     if wait {
@@ -240,7 +225,6 @@ mod tests {
             assert_eq!((mode(&db), mode(&wal)), (0o644, 0o644));
             std::fs::copy(&wal, dir.join("kept-wal")).unwrap();
         }
-        // The log a crashed older build left behind, still readable by others.
         std::fs::copy(dir.join("kept-wal"), &wal).unwrap();
         std::fs::set_permissions(&wal, std::fs::Permissions::from_mode(0o644)).unwrap();
 

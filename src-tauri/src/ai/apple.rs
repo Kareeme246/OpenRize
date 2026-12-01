@@ -1,7 +1,3 @@
-//! Apple's on-device model as a `Provider` over the `openrize-ml` sidecar. The sidecar also
-//! hosts the Create ML personal classifier, which stays Apple-only, so the worker reaches it
-//! through `sidecar_mut`.
-
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -47,7 +43,6 @@ impl AppleProvider {
     }
 }
 
-/// Before any probe nothing reads the tag, so the placeholder never reaches `model_version`.
 pub fn id_for(caps: Option<&sidecar::Capabilities>) -> ProviderId {
     let model = match caps {
         Some(caps) => format!("{}:{}", caps.os, caps.llm),

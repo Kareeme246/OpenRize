@@ -1,7 +1,3 @@
-//! One background thread that builds entries, drains `classify_jobs`, owns the sidecar and
-//! retrains models. Reads use its own connection (never blocking the 1 Hz sampler); the
-//! writer lock is never held while the sidecar thinks.
-
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -50,7 +46,6 @@ const CALIBRATION_REFIT_AFTER: u32 = 10;
 pub const SHUTDOWN_WAIT: Duration = Duration::from_secs(2);
 const CONTEXT_GAP_MS: u64 = 15 * 60 * 1000;
 const BACKFILL_WINDOW_MS: u64 = 7 * 24 * 60 * 60 * 1000;
-/// Vectors re-embedded per pass after the embedder changes: one request, then back to the poll.
 const REEMBED_BATCH: u32 = 64;
 
 pub fn spawn(
@@ -76,9 +71,7 @@ struct Worker {
     app: AppHandle,
     conn: Connection,
     apple: AppleProvider,
-    /// The bundled embedder, when this build shipped it; T1 uses it where Apple's is absent.
     bundled_embedder: Option<Embedder>,
-    /// The embedder T1 uses, with the tag and width its vectors carry.
     embed: Option<ActiveEmbedder>,
     ml_dir: PathBuf,
     models_dir: PathBuf,
@@ -86,7 +79,6 @@ struct Worker {
     choice: AiLlm,
     local: Option<OpenAiProvider>,
     loading: bool,
-    /// Whether the active language model was last ready, to re-queue fallback entries on recovery.
     llm_was_ready: Option<bool>,
     last_rebuild: Option<Instant>,
     last_probe: Option<Instant>,
@@ -101,24 +93,16 @@ enum Retrained {
     Kept { new: f64, old: f64 },
 }
 
-/// Where the vectors came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum EmbedSource {
-    /// Apple's NLEmbedding, through the sidecar.
     Apple,
-    /// The GGUF that ships with the app, through its own `llama-server`.
     Bundled,
 }
 
-/// The embedder behind kNN (docs/design/local-models.md, "Embeddings and kNN"): Apple's
-/// NLEmbedding where the sidecar offers one, else the bundled GGUF. Bundled models are not a user
-/// choice, so this is decided here, never by a setting.
 #[derive(Debug, Clone)]
 struct ActiveEmbedder {
     source: EmbedSource,
     model: EmbedModel,
-    /// What `model_version` records after `emb:`. Apple keeps the `r<revision>` form every older
-    /// suggestion carries; the bundled embedder names its pinned identity.
     version: String,
 }
 
@@ -177,8 +161,6 @@ impl Worker {
                 Err(error) => eprintln!("ai worker: live classification: {error}"),
                 _ => {}
             }
-            // Drain what's due, but come back to rebuild between jobs so a
-            // long backlog never delays a block that just closed.
             for _ in 0..10 {
                 if self.app.state::<AiRuntime>().shutting_down() {
                     break;
@@ -271,8 +253,6 @@ impl Worker {
         }
     }
 
-    /// Without the sidecar there is no Apple model, embedder or personal model; a local language
-    /// model, if chosen, is unaffected.
     fn probe_failed(&mut self, error: String) {
         if self.choice == AiLlm::Apple {
             update_status(&self.app, |s| {
@@ -307,8 +287,6 @@ impl Worker {
         self.publish();
     }
 
-    /// Picks the embedder T1 uses, from Apple's capabilities and the bundled model on disk. `apple`
-    /// is the sidecar's embedder and the revision `model_version` records for it.
     fn resolve_embed(&mut self, apple: Option<(EmbedModel, String)>) -> Option<ActiveEmbedder> {
         let apple = apple.map(|(model, version)| ActiveEmbedder {
             source: EmbedSource::Apple,
@@ -326,7 +304,6 @@ impl Worker {
         self.embed.clone()
     }
 
-    /// Embeds every text with the active embedder; with none, they all come back empty.
     fn embed_texts(&mut self, texts: &[String]) -> Result<Vec<Option<Vec<f32>>>, String> {
         let Some(active) = self.embed.clone() else {
             return Ok(vec![None; texts.len()]);
@@ -340,9 +317,6 @@ impl Worker {
         }
     }
 
-    /// The one place the engine, language model, embedder, runtime and device fields are written.
-    /// When the active language model just became ready, re-queues entries the fallback engine
-    /// handled.
     fn publish(&mut self) {
         let apple_caps = self.applied.as_ref().map(apple::capabilities_of);
         let apple_runtime = if !self.apple.is_installed() {
@@ -356,7 +330,6 @@ impl Worker {
             AiLlm::Apple => {
                 let view = match (&apple_caps, self.apple.is_installed()) {
                     (Some(caps), _) => LlmView::apple(caps),
-                    // The sidecar is there but has not answered yet: leave the status alone.
                     (None, true) => return,
                     (None, false) => LlmView::unsupported(),
                 };
@@ -394,9 +367,7 @@ impl Worker {
                 s.os = os;
             }
         });
-        // One place records the embedder the store queues jobs for: it changes with the model.
         self.note_embedder(embed.as_ref().map(|active| active.model.model.as_str()));
-        // Loading is neither: a start that is under way changes nothing yet.
         if view.state == LlmState::Loading {
             return;
         }
@@ -472,9 +443,6 @@ impl Worker {
         true
     }
 
-    /// After the embedder changes, stored vectors carry the old model's tag: re-embed them in the
-    /// background, oldest first, one batch per pass, only while idle on power
-    /// (docs/design/local-models.md, "Embeddings and kNN").
     fn reembed_if_due(&mut self) {
         let Some(active) = self.embed.clone() else {
             return;
@@ -597,8 +565,6 @@ impl Worker {
                 {
                     eprintln!("ai worker: {error}");
                 }
-                // The entry has been read; erase what any private window in it
-                // showed (see `activity::redact`).
                 match self.write(|conn| activity::redact_private_detail(conn, now)) {
                     Ok(0) => {}
                     Ok(_) => self.emit_entries_changed(),
@@ -767,8 +733,6 @@ impl Worker {
             features.content = entry.description.clone();
         }
         if self.embed.is_none() {
-            // No embedder at all (no Apple NLEmbedding, no bundled GGUF): the store stops queueing
-            // these jobs, and an old one left over has nothing to do.
             return Ok(());
         }
         self.vector_for(&entry.id, &features).map(|_| ())
@@ -898,8 +862,6 @@ impl Worker {
         Ok(())
     }
 
-    /// The single active-LLM slot, chosen by `ai_llm`. Whatever it names is the only model that
-    /// is ever asked: when it is not ready the job runs on rules and the personal model.
     fn llm(&mut self) -> Option<&mut dyn Provider> {
         self.sync_choice();
         match self.choice {
@@ -964,8 +926,6 @@ impl Worker {
         }
     }
 
-    /// Retrains on "Retrain now", or when due (20+ new labels, or any new one a day
-    /// after the last attempt) and the Mac is idle, on AC and not in Low Power Mode.
     fn retrain_if_due(&mut self) {
         let requested = self.app.state::<AiRuntime>().take_retrain_request();
         if !requested
@@ -1054,9 +1014,6 @@ impl Worker {
             || (new > 0 && now.saturating_sub(last) >= RETRAIN_AT_LEAST_EVERY_MS)
     }
 
-    /// Trains on approved entries minus a 20% holdout and swaps the model in only
-    /// if it scores at least as well as the current one on that holdout. Every
-    /// attempt is versioned in `model_artifacts`.
     fn retrain(&mut self, field: Field) -> Result<Retrained, String> {
         let kind = field.as_str();
         let epoch = store::learning_since(&self.conn)?;
@@ -1123,8 +1080,6 @@ impl Worker {
         };
         let now = now_epoch_ms();
         let recorded = self.write(|conn| {
-            // "Reset learned data" ran while this model trained on the old
-            // data: drop it instead of bringing that data back.
             if store::learning_since(conn)? != epoch {
                 return Ok(false);
             }
@@ -1157,9 +1112,6 @@ impl Worker {
         })
     }
 
-    /// Refits isotonic calibration once `CALIBRATION_REFIT_AFTER` new verdicts exist
-    /// (or `MIN_SAMPLES` the first time), checked every minute; `force` refits now.
-    /// Pure Rust over a few thousand rows, so it needs no power gate.
     fn refit_calibration_if_due(&mut self, force: bool) {
         if !force
             && self
@@ -1242,9 +1194,6 @@ struct Outcome {
     rule_project: bool,
 }
 
-/// Saves suggestions and applies them to the entry, all or nothing. Unset fields
-/// prefill at `PREFILL_THRESHOLD`; only the template description is replaced; the
-/// entry auto-approves if auto-accept is on, all fields clear it, and it is untouched.
 fn persist(
     conn: &Connection,
     entry_id: &str,
@@ -1366,8 +1315,6 @@ fn persist(
     tx.commit().map_err(|e| e.to_string())
 }
 
-/// `<llm> emb:<embedder> pm:<artifact> cal:<artifact>`; Apple's form is stored on every old
-/// suggestion and must not change. With neither a language model nor an embedder, `rules-only`.
 fn model_version(embed: Option<&ActiveEmbedder>, llm: &ProviderId, conn: &Connection) -> String {
     let artifact = |kind: &str| {
         store::active_artifact(conn, kind)
@@ -1388,9 +1335,6 @@ fn model_version(embed: Option<&ActiveEmbedder>, llm: &ProviderId, conn: &Connec
     )
 }
 
-/// Whether an entry belongs to the 20% holdout. Keyed on the entry id, so an
-/// entry stays in (or out of) the holdout across retrains and the old and
-/// new models are always compared on data neither trained on.
 fn in_holdout(entry_id: &str) -> bool {
     fnv1a(entry_id).is_multiple_of(HOLDOUT_ONE_IN)
 }
@@ -1403,7 +1347,6 @@ fn capitalize(text: &str) -> String {
     }
 }
 
-/// FNV-1a, hex. Stable across Rust releases, unlike `DefaultHasher`.
 fn text_hash(text: &str) -> String {
     format!("{:016x}", fnv1a(text))
 }
@@ -1625,8 +1568,6 @@ mod tests {
         assert_eq!(model_version(None, &none, &conn), "rules-only cal:none");
     }
 
-    /// Without a sidecar the bundled embedder still makes T1 real, so the tag names it instead of
-    /// saying `rules-only`.
     #[test]
     fn the_bundled_embedder_names_its_identity() {
         let conn = db();

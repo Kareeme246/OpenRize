@@ -30,10 +30,6 @@ export type ShowToast = (options: ToastOptions) => void;
 
 interface ToastState {
   stack: Toast[];
-  /**
-   * Raised while the stack was held under the pointer or focus; they join the
-   * front once it is let go.
-   */
   pending: Toast[];
 }
 

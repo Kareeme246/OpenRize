@@ -1,5 +1,3 @@
-//! Approved entries are frozen: every change except unapprove is refused with
-//! one message, by the store itself, so the app and the `rize` CLI agree.
 use super::*;
 use crate::models::{NewTimeEntry, UpdateTimeEntry};
 

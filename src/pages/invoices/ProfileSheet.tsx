@@ -15,7 +15,6 @@ interface ProfileSheetProps {
   onSaved: (profile: InvoiceProfile) => void;
 }
 
-/** Finalized invoices keep their own copy, so editing never rewrites an issued document. */
 export function ProfileSheet({ onClose, onSaved }: ProfileSheetProps) {
   const showToast = useToast();
   const [profile, setProfile] = useState<InvoiceProfile | null>(null);

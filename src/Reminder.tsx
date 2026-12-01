@@ -22,10 +22,6 @@ import {
 
 const HOUR_MS = 3_600_000;
 
-/**
- * The positioned panel: break, capsule, welcome-back and stopwatch reminders.
- * Rust decides when it shows; this reports its size so the window fits.
- */
 export default function Reminder() {
   return (
     <SettingsProvider>
@@ -37,8 +33,6 @@ export default function Reminder() {
 function ReminderPanel() {
   const { state, now } = useBreaks();
   const { settings } = useSettings();
-  // A bottom-corner panel opens its menus upwards and is pinned to the window's
-  // bottom edge, which Rust keeps fixed.
   const upward =
     settings.notificationPlacement === "bottomLeft" ||
     settings.notificationPlacement === "bottomRight";
@@ -47,8 +41,6 @@ function ReminderPanel() {
     id: string | null;
     value: boolean;
   }>({ id: null, value: false });
-  // Keyed by start time: a welcome card has no break id and keeps the choice
-  // made while its break ran.
   const currentId = state.current ? String(state.current.startedAt) : null;
   const compact = collapsed.id === currentId && collapsed.value;
 

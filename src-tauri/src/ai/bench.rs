@@ -1,7 +1,3 @@
-//! Golden-set benchmark: an `#[ignore]`d test that scores each candidate model through the real
-//! `pipeline::label` (`cargo test --lib ai::bench -- --ignored --nocapture`). Configured by the
-//! `OPENRIZE_{GOLDEN_SET,BENCH_PROVIDERS,ML_SIDECAR,LLAMA_SERVER,BENCH_EMBEDDER,BENCH_OUT}` env vars.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -172,7 +168,6 @@ enum Spec {
     Local { path: PathBuf, thinking: bool },
 }
 
-/// `local=<path.gguf>[#thinking]`; thinking is off for `*qwen*` files unless flagged.
 fn parse_providers(text: &str) -> Result<Vec<Spec>, String> {
     let mut specs = Vec::new();
     for item in text.split(',').map(str::trim).filter(|s| !s.is_empty()) {
@@ -271,7 +266,6 @@ struct CaseResult {
     llm_project_correct: Option<bool>,
     llm_project_votes: BTreeMap<String, u32>,
     description: Option<String>,
-    /// `None` when the block may not carry one (no titles, or a private window).
     description_ok: Option<bool>,
     samples: u32,
     latency_ms: f64,
@@ -457,8 +451,6 @@ struct Prepared<'a> {
     cases: Vec<(Built, Option<Vec<f32>>)>,
 }
 
-/// The harness embeds with whichever embedder the run names, so the same golden set can judge
-/// Apple's NLEmbedding against the bundled GGUF.
 enum BenchEmbedder {
     Apple(AppleProvider),
     Local(super::embedder::Embedder),
@@ -640,8 +632,6 @@ fn run_provider(
         let _ = label_one(provider.as_mut(), first, 0);
     }
 
-    // Peak footprint omits mmap'd weights on some platforms, so also sample
-    // the resident size after every case and report the larger.
     let pid = provider.pid();
     let mut peak_resident = 0u64;
     let mut results = Vec::with_capacity(total);

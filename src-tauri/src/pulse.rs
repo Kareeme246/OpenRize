@@ -1,7 +1,3 @@
-//! Pulse panel anchored to the tray icon: created on first click, hidden between opens, destroyed
-//! when the icon is off. The page measures itself and calls `resize_pulse_panel`; the first open
-//! waits for it. macOS: a panel that never becomes the main window, so tiling WMs don't tile it.
-
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -19,8 +15,6 @@ pub const LABEL: &str = "pulse";
 const WIDTH: f64 = 320.0;
 const INITIAL_HEIGHT: f64 = 360.0;
 
-/// A click on the icon blurs (hides) the panel just before it lands, so a click this
-/// soon after a blur-hide is the same gesture and means "close".
 const REOPEN_GUARD: Duration = Duration::from_millis(300);
 
 #[derive(Default)]
@@ -34,8 +28,6 @@ struct Placement {
     hidden_by_blur_at: Option<Instant>,
 }
 
-/// Opens the panel under the icon, or closes it. No window call while the placement lock is
-/// held: window calls can deliver focus events synchronously and the blur handler takes the lock.
 pub fn toggle(app: &AppHandle, icon: Rect) {
     let Some(window) = app.get_webview_window(LABEL) else {
         remember(app, |placement| {
@@ -140,8 +132,6 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .inner_size(WIDTH, INITIAL_HEIGHT)
         .decorations(false)
         .transparent(true)
-        // Windows' DWM shadow is a square halo behind the card's rounded corners; without
-        // it the card is the whole window and tao's hidden-frame padding goes, so sizes are exact.
         .shadow(cfg!(not(windows)))
         .resizable(false)
         .maximizable(false)
@@ -167,8 +157,6 @@ struct Anchor {
 }
 
 fn anchor(app: &AppHandle, icon: Rect) -> Anchor {
-    // The tray reports physical pixels on macOS and Windows; any logical
-    // value is scaled with the primary monitor as a best effort.
     let scale = app
         .primary_monitor()
         .ok()

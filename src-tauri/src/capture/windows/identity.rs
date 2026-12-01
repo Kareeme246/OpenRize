@@ -1,7 +1,3 @@
-//! Who an app is on Windows: the lowercased executable name, as `<executable>/<qualifier>` only
-//! where one executable hosts many apps (PWAs, `javaw.exe`, `mmc.exe`). Qualifier, in trust order:
-//! window AppUserModelID, package application id, the file a host runs (never the command line).
-
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -31,7 +27,6 @@ pub(super) struct Identity {
     pub name: String,
 }
 
-/// Lowercase executables that run other programs and so say nothing about which one.
 const HOSTS: [&str; 12] = [
     "dotnet.exe",
     "electron.exe",
@@ -47,8 +42,6 @@ const HOSTS: [&str; 12] = [
     "wwahost.exe",
 ];
 
-/// How long an answer with no qualifier is kept: a window sets its AppUserModelID shortly after
-/// creation.
 const UNQUALIFIED_TTL: Duration = Duration::from_secs(3);
 const QUALIFIED_TTL: Duration = Duration::from_secs(60);
 const CACHE_LIMIT: usize = 128;
@@ -94,7 +87,6 @@ pub(super) fn identify(window: HWND, pid: u32, executable: &str, app: &str) -> I
     identity
 }
 
-/// A web app's window inside a browser, not the browser's own: it has no address bar to read.
 pub(super) fn is_web_app(executable: &str, identity: &Identity) -> bool {
     BROWSERS.contains(&executable) && identity.id != executable
 }
@@ -149,17 +141,12 @@ fn resolve(window: HWND, pid: u32, executable: &str, app: &str, browser: bool) -
     }
 }
 
-/// The id of the installed web app a Chromium window shows: an AppUserModelID `_crx_<app id>` or a
-/// relaunch command with `--app-id=<app id>`; the browser's own windows have neither. Either names
-/// the app, so the id does not flip with which signal was readable.
 fn web_app_id(app_user_model_id: Option<&str>, relaunch_command: Option<&str>) -> Option<String> {
     app_user_model_id
         .and_then(|id| id_after(id, "_crx_"))
         .or_else(|| relaunch_command.and_then(|command| id_after(command, "--app-id=")))
 }
 
-/// Whether an AppUserModelID is a framework's or host's default (Electron's, or `Python`), shared
-/// by every app on it.
 fn is_generic_app_id(executable: &str, app_id: &str) -> bool {
     let id = app_id.trim().to_ascii_lowercase();
     let stem = executable.strip_suffix(".exe").unwrap_or(executable);
@@ -242,8 +229,6 @@ fn split_command_line(line: &str) -> Vec<String> {
     args
 }
 
-/// The one file name (or class, or module) a host's command line runs; the rest of the line may
-/// carry secrets and is dropped.
 fn script_name(executable: &str, args: &[String]) -> Option<String> {
     let args = args.get(1..)?;
     match executable {
@@ -275,8 +260,6 @@ fn has_extension(arg: &str, extension: &str) -> bool {
         .is_some_and(|(_, found)| found.eq_ignore_ascii_case(extension))
 }
 
-/// `shell32.dll,Control_RunDLL desk.cpl` is the Display applet; any other
-/// call is named for its dll.
 fn rundll32_name(args: &[String]) -> Option<String> {
     let mut positional = args.iter().filter(|arg| !arg.starts_with('/'));
     let call = positional.next()?;
@@ -425,7 +408,6 @@ fn snap_in_name(file: &str) -> Option<&'static str> {
     })
 }
 
-/// The property store calls and the Apps folder need COM on the calling thread.
 fn ensure_com() {
     COM_READY.with(|ready| {
         if !ready.get() {
@@ -461,7 +443,6 @@ fn relaunch_name(store: Option<&IPropertyStore>) -> Option<String> {
     if !text.starts_with('@') {
         return window_claims::display_name(&text);
     }
-    // The window's owner chose this string, and loading it opens the file it names.
     let roots: Vec<String> = [
         "SystemRoot",
         "ProgramFiles",
@@ -528,7 +509,7 @@ fn package_app_id(pid: u32) -> Option<String> {
         if status != ERROR_SUCCESS {
             return None;
         }
-        // The length counts the terminating NUL.
+        // See docs/adr/0046-capture-windows.md
         let text = String::from_utf16_lossy(&buffer[..length.saturating_sub(1) as usize]);
         (!text.is_empty()).then_some(text)
     }
@@ -536,9 +517,6 @@ fn package_app_id(pid: u32) -> Option<String> {
 
 const COMMAND_LINE_LIMIT: usize = 64 * 1024;
 
-/// A process's command line. The kernel copies it out (ProcessCommandLine
-/// Information, Windows 8.1 and later), so no memory of the other process is
-/// read, and limited query rights are enough.
 fn command_line(pid: u32) -> Option<String> {
     use windows::Wdk::System::Threading::{
         NtQueryInformationProcess, ProcessCommandLineInformation,
@@ -865,8 +843,6 @@ mod tests {
 
     #[test]
     fn a_default_window_id_yields_to_the_command_line() {
-        // The host branch of `resolve` filters the window id like this before
-        // it falls back to the package id and then the command-line name.
         let window_id = Some("electron.app.Electron".to_string())
             .filter(|id| !is_generic_app_id("electron.exe", id));
         assert_eq!(window_id, None);
@@ -903,8 +879,6 @@ mod tests {
         assert!(!is_web_app("slack.exe", &identity));
     }
 
-    /// Prints what every visible top-level window would be recorded as. Run by
-    /// hand: `cargo test --lib identity::tests::live_identities -- --ignored --nocapture`
     #[test]
     #[ignore = "reads the windows open on this machine"]
     fn live_identities() {

@@ -38,10 +38,6 @@ interface StopwatchCardProps {
   sections: TimerSection[];
   onMoveToSection: (id: string, sectionId: string | null) => void;
   onCreateSection: (name: string, id: string) => void;
-  /**
-   * Keeps the tag chip's row even without a tag so rings and times line up
-   * across cards.
-   */
   reserveTagRow?: boolean;
   onAddSegment: (id: string, startedAt: number, endedAt: number) => void;
   onUpdateSegment: (id: string, segmentId: number, edit: SegmentEdit) => void;
@@ -96,7 +92,6 @@ export function StopwatchCard({
   const [dialog, setDialog] = useState<
     "info" | "calendar" | "tag" | "section" | null
   >(null);
-  /** Frozen when "Add to calendar" opens, so the prefilled range holds still. */
   const [calendarRange, setCalendarRange] = useState<{
     start: number;
     end: number;

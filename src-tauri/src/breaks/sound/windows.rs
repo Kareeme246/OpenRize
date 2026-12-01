@@ -13,8 +13,6 @@ pub fn play_chime() {
             SND_ALIAS | SND_ASYNC | SND_NODEFAULT,
         )
     };
-    // A sound scheme without that event (or with no alias at all) fails the
-    // call above, which would leave the setting on and the chime silent.
     if !played.as_bool() {
         // SAFETY: `MessageBeep` takes a beep type and no pointers. A failed
         // beep has nothing left to fall back to.

@@ -16,8 +16,6 @@ pub struct ActivitySegment {
     pub url: Option<String>,
     pub domain: Option<String>,
     pub entry_id: Option<String>,
-    /// Captured in a private browsing window. Its title, URL and domain are erased once its entry
-    /// is classified (see `activity::redact`), leaving `PRIVATE_TITLE`.
     #[serde(default)]
     pub private: bool,
 }
@@ -37,8 +35,6 @@ pub struct Category {
     pub created_at: u64,
     pub updated_at: u64,
     pub deleted_at: Option<u64>,
-    /// The category's "Apps & sites": its hint rules' patterns, comma
-    /// separated. Not a column: the rules are the source of truth.
     #[serde(default)]
     pub ai_hints: Option<String>,
 }
@@ -241,8 +237,6 @@ pub struct UpdateProject {
     pub hourly_rate: Option<Option<f64>>,
 }
 
-/// Tells "absent" (`None`) from an explicit `null` (`Some(None)`). Serde maps
-/// both to `None` for a plain `Option`, which would make clearing impossible.
 fn double_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -269,8 +263,6 @@ pub struct TimeEntry {
     pub updated_at: u64,
     pub deleted_at: Option<u64>,
     pub description_origin: String,
-    /// Classification state and headline confidences, for list views. Only
-    /// `list_time_entries` fills it; single-entry mutations return `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai: Option<EntryAi>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -297,9 +289,6 @@ pub struct NewTimeEntry {
     pub category_id: Option<String>,
     pub project_id: Option<String>,
     pub billable: Option<bool>,
-    /// Leaves a labeled entry pending for the user to review instead of
-    /// approving it, without queueing AI classification (Calendar's
-    /// drag-to-create placeholder).
     #[serde(default)]
     pub review: bool,
 }
@@ -376,8 +365,6 @@ pub struct EntryDetail {
     pub job: Option<ClassifyJob>,
 }
 
-/// One piece of evidence behind a suggestion. The "Why" line is built only
-/// from signals that actually fired, never from the model's own rationale.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Signal {
@@ -397,7 +384,6 @@ pub struct Dominant {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Alternative {
-    /// `None` on the project field means "No project".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_id: Option<String>,
     pub confidence: f64,

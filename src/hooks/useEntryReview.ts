@@ -62,12 +62,9 @@ export function useEntryReview(initialId?: string): EntryReview {
     }
     try {
       const next = await api.getEntryDetail(id);
-      // A slower read for an entry the user already left must not win.
       if (selectedRef.current === id) setDetail(next);
     } catch (cause) {
       if (selectedRef.current !== id) return;
-      // Usually the entry is gone: an undo can take away the open entry (an
-      // added entry, a split's second half). The panel closes either way.
       console.warn("entry review: could not open", id, describeError(cause));
       setDetail(null);
       setSplitting(null);

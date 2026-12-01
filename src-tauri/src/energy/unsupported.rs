@@ -1,5 +1,3 @@
-//! No telemetry on this platform yet: zero usage, never on battery.
-
 use super::*;
 
 pub const HAS_ENERGY_COUNTER: bool = false;

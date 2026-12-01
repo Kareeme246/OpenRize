@@ -18,7 +18,6 @@ import {
 import { useTauriEvent } from "./useTauriEvent";
 
 export interface SettingsApi {
-  /** Always defined: defaults render until Rust answers, then are replaced. */
   settings: Settings;
   storage: StoragePaths | null;
   error: string | null;
@@ -40,8 +39,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [storage, setStorage] = useState<StoragePaths | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Latest value for `update`, so the callback stays stable without stale
-  // reads.
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
@@ -65,8 +62,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setError(null);
   });
 
-  // "Follow system" has to keep following: re-resolve when the OS flips while
-  // the app is open.
   useEffect(() => {
     if (settings.theme !== "system") return;
     const media = window.matchMedia("(prefers-color-scheme: light)");
@@ -77,8 +72,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback((patch: Partial<Settings>): void => {
     const next = { ...settingsRef.current, ...patch };
-    // Paint first so the control feels instant; Rust confirms with the same
-    // values (it only clamps retention).
     setSettings(next);
     applyAppearance(next);
     api

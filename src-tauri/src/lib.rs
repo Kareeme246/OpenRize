@@ -30,15 +30,12 @@ use settings::CloseBehavior;
 use tauri::path::BaseDirectory;
 use tauri::{Manager, RunEvent, WindowEvent};
 
-/// The tray can change timer state without the window asking.
 pub const EVENT_TIMERS_CHANGED: &str = "timers-changed";
 
 pub const EVENT_TIMER_SECTIONS_CHANGED: &str = "timer-sections-changed";
 
-/// Carries the full `ActivitySnapshot`.
 pub const EVENT_ACTIVITY_CHANGED: &str = "activity-changed";
 
-/// 1Hz while focused, else every 30s; carries `ActivityTick`.
 pub const EVENT_ACTIVITY_TICK: &str = "activity-tick";
 
 pub const EVENT_SETTINGS_CHANGED: &str = "settings-changed";
@@ -47,7 +44,6 @@ pub const EVENT_ENTRIES_CHANGED: &str = "entries-changed";
 
 pub const EVENT_ACCOUNTS_CHANGED: &str = "accounts-changed";
 
-/// Carries a `permissions::AccessibilityState`.
 pub const EVENT_PERMISSIONS_CHANGED: &str = "permissions-changed";
 
 pub const EVENT_ONBOARDING_CHANGED: &str = "onboarding-changed";
@@ -60,8 +56,6 @@ pub use openrize_core::state::AppState;
 
 const BACKGROUND_ARG: &str = "--background";
 
-/// Runs the macOS model-server watchdog (`ai/guard.rs`) when asked. `main` calls this first so
-/// none of the app starts.
 pub fn run_llama_watchdog() -> Option<i32> {
     ai::guard::run_if_requested(std::env::args())
 }
@@ -70,8 +64,6 @@ pub fn run_llama_watchdog() -> Option<i32> {
 pub fn run() {
     let background = std::env::args().any(|arg| arg == BACKGROUND_ARG);
     tauri::Builder::default()
-        // Registered first so a second launch exits before it opens the
-        // database; the running copy comes forward instead.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if !args.iter().any(|arg| arg == BACKGROUND_ARG) {
                 tray::show_main_window(app);
@@ -87,29 +79,21 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             cli_install::install_bundled_cli();
-            // Before the window is shown or any saved size is applied to it.
             if let Some(main) = app.get_webview_window("main") {
                 caption::prepare(&main);
             }
             login_item::refresh();
-            // Local AppData on Windows; older builds used Roaming, so existing data is
-            // moved across first, before any store or lock.
             let root = openrize_core::data_location::adopt(
                 &app.path().app_data_dir()?,
                 &app.path().app_local_data_dir()?,
             );
             openrize_core::private_fs::create_dir_all(&root)?;
-            // Installs from before the data was made private; before SQLite opens anything, as
-            // it hands the database's mode to the files it creates beside it.
             openrize_core::private_fs::repair(&root);
             openrize_core::private_fs::repair(&settings::config_dir());
-            // Before any store opens: repairs the account list and finishes a requested move.
             let launch = openrize_core::accounts::launch(&root);
             let dir = launch.resolved.dir.clone();
             let handoff = launch.handoff.clone();
             app.manage(accounts::ActiveAccount::new(root, &launch));
-            // Waits out a `rize` edit made while the app was closed, then
-            // keeps the stores for as long as the app runs.
             openrize_core::private_fs::create_dir_all(&dir)?;
             let lock = openrize_core::state::lock_stores(&dir, true)?.expect("a blocking lock");
             app.manage(rpc::StoresLock(lock));
@@ -138,8 +122,6 @@ pub fn run() {
                 dir.join(activity::DB_FILE),
                 dir.join(paths::ML_DIR),
                 app.path().app_local_data_dir()?.join(paths::MODELS_DIR),
-                // The bundled embedder is a resource beside the app, not a download; a build
-                // without it simply has no embedder of its own.
                 app.path()
                     .resolve(ai::embedder::RESOURCE, BaseDirectory::Resource)
                     .ok(),
@@ -152,14 +134,10 @@ pub fn run() {
                 eprintln!("retention sweep failed: {error}");
             }
             rpc::serve(app.handle().clone(), dir);
-            // A switch restarts with the original arguments, so a window that was
-            // showing must come back even if this copy began in the background.
             if let Some(bounds) = handoff.as_ref().and_then(|handoff| handoff.window) {
                 accounts::restore_window(app.handle(), bounds);
             }
             let show = handoff.is_some_and(|handoff| handoff.show);
-            // The window is created hidden (tauri.conf.json), so a background
-            // launch never flashes it.
             if background && !show {
                 #[cfg(target_os = "macos")]
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -169,8 +147,6 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
-            // The panels have no close control; anything that asks (Alt+F4, the
-            // taskbar) just hides them rather than ending the app.
             WindowEvent::CloseRequested { api, .. }
                 if matches!(window.label(), pulse::LABEL | breaks::surface::LABEL) =>
             {
@@ -178,9 +154,6 @@ pub fn run() {
                 let _ = window.hide();
             }
             WindowEvent::ThemeChanged(_) => tray::restyle(window.app_handle()),
-            // Closing is a preference: either end the app, or hide to the menu
-            // bar so a background tracker keeps running. With the tray off a
-            // hidden window would be unreachable, so that combination quits.
             WindowEvent::CloseRequested { api, .. } => {
                 let app = window.app_handle();
                 let preferences = app.state::<AppState>().settings_snapshot();
@@ -191,8 +164,6 @@ pub fn run() {
                     app.exit(0);
                 }
             }
-            // 1Hz while any OpenRize window is focused, else 30s. Recomputed from every
-            // window so blur/focus ordering across windows does not matter.
             WindowEvent::Focused(is_focused) => {
                 let app = window.app_handle();
                 if !*is_focused && window.label() == pulse::LABEL {
@@ -371,11 +342,7 @@ pub fn run() {
         });
 }
 
-/// Ends an open break and closes the activity segment at the real quit time, or
-/// the next launch can only close it at its own start. Shared with the Windows
-/// updater, which exits without a `RunEvent::Exit`.
 pub(crate) fn flush_on_exit(app: &tauri::AppHandle) {
-    // Ends the local model server now; the process guards only cover a crash.
     if let Some(runtime) = app.try_state::<ai::AiRuntime>() {
         runtime.shutdown(ai::worker::SHUTDOWN_WAIT);
     }
@@ -408,7 +375,6 @@ mod cli_tests {
 mod acl_tests {
     use std::collections::BTreeSet;
 
-    /// Registered, but nothing in the frontend calls them, so no window may.
     const UNGRANTED: [&str; 6] = [
         "mark_segment_reviewed",
         "move_timer",
@@ -418,8 +384,6 @@ mod acl_tests {
         "stop_session",
     ];
 
-    /// A command missing from `permissions/*.toml` is rejected at runtime, and one listed there
-    /// but not registered is a typo, so the two lists have to match exactly.
     #[test]
     fn every_registered_command_is_granted_or_listed_as_ungranted() {
         let (_, list) = include_str!("lib.rs")
@@ -436,7 +400,6 @@ mod acl_tests {
             .filter(|name| !name.is_empty())
             .collect();
 
-        // What tauri-build resolved from `permissions/`, so this is the list Tauri enforces.
         let manifests: serde_json::Value = serde_json::from_str(include_str!(concat!(
             env!("OUT_DIR"),
             "/acl-manifests.json"

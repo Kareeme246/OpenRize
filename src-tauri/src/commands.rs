@@ -58,8 +58,6 @@ pub fn start_timer(app: AppHandle, id: String) -> Timers {
         store.linked_ids(&id)?
     };
     let timers = start_timer_by_id(&app, &id)?;
-    // Started by hand, the timer and every one its tag links, so none of them
-    // is work an account switch left paused any more.
     crate::accounts::forget_paused_stopwatches(&app, &linked);
     Ok(timers)
 }
@@ -140,7 +138,6 @@ pub fn start_timer_tag(app: AppHandle, tag: String) -> Timers {
             .collect();
         (store.start_tag(&tag)?, tagged)
     };
-    // Started by hand, so no longer work an account switch left paused.
     crate::accounts::forget_paused_stopwatches(&app, &tagged);
     refresh_tray(&app, &timers);
     Ok(timers)
@@ -715,7 +712,6 @@ pub fn clear_invoice_logo(app: AppHandle) -> Result<(), String> {
     with_writer(&app, |conn| profile::clear_logo(conn, now_epoch_ms()))
 }
 
-/// Tells views to refetch and wakes the AI worker, which an entry mutation can give work.
 pub(crate) fn entries_changed(app: &AppHandle) {
     let _ = app.emit(crate::EVENT_ENTRIES_CHANGED, ());
     ai::nudge(app);
@@ -998,9 +994,6 @@ pub fn ai_reset_learned(app: AppHandle, days: u32) -> Result<AiMetrics, String> 
     Ok(metrics)
 }
 
-// Read-only queries use the reader connection so a year-long aggregation
-// never holds the writer the sampler needs (decision A6).
-
 fn with_reader<T>(
     app: &AppHandle,
     read: impl FnOnce(&rusqlite::Connection) -> Result<T, String>,
@@ -1213,8 +1206,6 @@ pub fn check_permissions(app: AppHandle) -> Vec<crate::permissions::PermissionIn
     crate::permissions::check_permissions(monitor.state(), monitor.automation())
 }
 
-/// The answer arrives as `permissions-changed`, not a return value. Allow ends a
-/// simulated state (dev builds only), so the flow carries on with the real one.
 #[tauri::command]
 pub fn request_accessibility(app: AppHandle) {
     app.state::<crate::permissions::Monitor>()
@@ -1227,7 +1218,6 @@ pub fn accessibility_state(app: AppHandle) -> crate::permissions::AccessibilityS
     app.state::<crate::permissions::Monitor>().state()
 }
 
-/// Restarts through the update path so the open activity segment is closed first.
 #[tauri::command]
 pub fn relaunch_app(app: AppHandle) {
     app.request_restart();
@@ -1235,12 +1225,9 @@ pub fn relaunch_app(app: AppHandle) {
 
 #[tauri::command]
 pub fn storage_paths(app: AppHandle) -> Result<StoragePaths, String> {
-    // The open account's folder, not always the app's data directory.
     Ok(StoragePaths::new(&crate::accounts::data_dir(&app)))
 }
 
-/// Opens the open account's folder in the file manager. It takes no path, so the webview cannot
-/// point it anywhere else.
 #[tauri::command]
 pub fn open_data_dir(app: AppHandle) -> Result<(), String> {
     app.opener()

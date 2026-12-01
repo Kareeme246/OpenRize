@@ -121,7 +121,6 @@ test("Settings and onboarding use the same words for the same state", () => {
 });
 
 test("skipping stays a normal path: every shown step can be dismissed", () => {
-  // Nothing in the step machine gates leaving: it only decides what is shown.
   for (const state of [
     "notGranted",
     "checking",
@@ -168,7 +167,6 @@ test("the button is Continue when nothing is granted", () => {
 });
 
 test("the button is still Continue when only Automation is granted", () => {
-  // Automation is not an input to the step: it cannot change the button.
   assert.equal(automationCard(true)?.status, "Granted");
   assert.equal(actionFor("notGranted", false).kind, "continue");
   assert.equal(actionFor("notGranted", true).label, "Continue");
@@ -308,10 +306,7 @@ test("the relaunch screen and the Restart button share one relaunch hook", () =>
 });
 
 test("simulate Checking, re-run onboarding: the button is usable", () => {
-  // Simulated Checking alone: the screen would hold Continue disabled.
   assert.equal(actionFor("checking").disabled, true);
-  // The re-run (dev_tools.rs `rerun_simulation`, tested in Rust) replaces it
-  // with a simulated "not granted", which opens onto a usable Continue.
   const afterRerun = actionFor("notGranted", false);
   assert.equal(afterRerun.kind, "continue");
   assert.equal(afterRerun.disabled, false);

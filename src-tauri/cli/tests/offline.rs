@@ -1,7 +1,3 @@
-//! rize end to end with the app closed and not installed: it reads and edits the data the app
-//! left and never creates it. The running app answers with the same code
-//! (`openrize_core::rpc`); only the transport differs.
-
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Command, Output};

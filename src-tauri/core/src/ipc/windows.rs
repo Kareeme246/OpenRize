@@ -1,5 +1,3 @@
-//! A local named pipe only its owner can open (first instance flagged, remote clients rejected).
-//! Pipe names are global, so both ends also check the other end runs as the same user.
 use std::io;
 use std::path::Path;
 
@@ -14,8 +12,6 @@ use windows::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION,
 };
 
-/// Protected DACL with one ACE: generic-all for the pipe's owner, the user
-/// that started the app. Everyone else cannot open it, even to read.
 const OWNER_ONLY: &widestring::U16CStr = widestring::u16cstr!("D:P(A;;GA;;;OW)");
 
 pub struct Address {
@@ -27,8 +23,6 @@ pub struct Service {
 }
 
 impl Service {
-    /// Waits for the next client. Who it is can only be asked once it has
-    /// sent something (see `client_allowed`), so `respond` checks.
     pub fn accept(&self) -> io::Result<Stream> {
         self.listener.accept()
     }
@@ -85,9 +79,6 @@ fn same_user(stream: &Stream) -> bool {
     }
 }
 
-/// Whether the client runs as this user at any elevation. Impersonating the pipe client yields a
-/// token this process can always query (an elevated process's own token cannot be opened); Windows
-/// allows it only after the server has read from the pipe.
 pub fn client_allowed(stream: &Stream) -> bool {
     let Stream::NamedPipe(pipe) = stream;
     let impersonation = pipe.inner().impersonate_client();
@@ -129,7 +120,7 @@ fn same_sid(peer: Option<Vec<u64>>, own: Option<Vec<u64>>) -> bool {
 unsafe fn token_user(token: HANDLE) -> Option<Vec<u64>> {
     let mut needed = 0;
     let _ = GetTokenInformation(token, TokenUser, None, 0, &mut needed);
-    // u64 elements keep the buffer aligned for TOKEN_USER's pointer field.
+    // See docs/adr/0031-local-ipc.md
     let mut buffer = vec![0_u64; (needed as usize).div_ceil(8)];
     let filled = GetTokenInformation(
         token,

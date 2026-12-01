@@ -4,13 +4,11 @@ interface ConfirmDialogProps {
   title: string;
   body: string;
   confirmLabel: string;
-  /** `destructive` (default) makes Cancel primary; `affirmative` makes Confirm primary. */
   tone?: "destructive" | "affirmative";
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-/** A real <dialog> via showModal(): top layer, focus trap and Escape-to-cancel for free. */
 export function ConfirmDialog({
   title,
   body,
@@ -29,8 +27,6 @@ export function ConfirmDialog({
     const dialog = ref.current;
     if (dialog === null) return;
     dialog.showModal();
-    // showModal() has just focused the first child; move focus to the dialog so
-    // neither button reads as chosen. Needs the tabIndex below to be focusable.
     dialog.focus();
     return () => dialog.close();
   }, []);

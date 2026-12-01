@@ -1,14 +1,7 @@
-// JXA accessibility driver for scripts/app-drive.sh (WKWebView hides its tree).
-// Env: AX_PID, AX_CMD tree|find|click|windowid (required); AX_TARGET (name),
-// AX_ROLE, AX_INDEX (0-based, when ambiguous), AX_FULL=1 (tree: every node).
-
 ObjC.import("ApplicationServices");
 ObjC.import("CoreGraphics");
 ObjC.import("Foundation");
 
-// JXA's console.log writes to stderr and there is no built-in $.exit, so both
-// are wired up by hand: results must reach stdout for the shell to grep, and
-// the exit status is how app-drive.sh knows whether a click landed.
 ObjC.bindFunction("exit", ["void", ["int"]]);
 
 function write(handle, text) {
@@ -74,7 +67,6 @@ function labelOf(element) {
   return strAttr(element, "AXTitle") || strAttr(element, "AXDescription");
 }
 
-// Plain text nodes have no label, so their content stands in.
 function nameOf(element) {
   return labelOf(element) || strAttr(element, "AXValue");
 }
@@ -117,8 +109,6 @@ function describe(element, depth) {
   var label = clamp(labelOf(element));
   var value = clamp(strAttr(element, "AXValue"));
   var indent = new Array(depth + 1).join("  ");
-  // A labelled control shows both so a text field's contents are visible
-  // without a screenshot.
   var text = label || value;
   if (label && value && value !== label) text = label + ' = "' + value + '"';
   return indent + "[" + role + "] " + text;
@@ -204,8 +194,6 @@ function commandClick(window) {
   return 0;
 }
 
-// The CGWindowID lets screencapture grab this exact window even when another
-// agent's instance overlaps it.
 function commandWindowId() {
   var pid = parseInt(env("AX_PID"), 10);
   var raw = $.CGWindowListCopyWindowInfo(
@@ -214,7 +202,7 @@ function commandWindowId() {
   );
   var info = ObjC.deepUnwrap(ObjC.castRefToObject(raw));
   for (var i = 0; i < info.length; i++) {
-    // Layer 0 is a normal window; the tray icon and shadows live on other layers.
+    // See docs/adr/0007-drive-tooling.md
     if (info[i].kCGWindowOwnerPID === pid && info[i].kCGWindowLayer === 0) {
       emit(String(info[i].kCGWindowNumber));
       return 0;

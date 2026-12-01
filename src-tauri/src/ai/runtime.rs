@@ -1,7 +1,3 @@
-//! A loopback `llama-server` behind a random per-launch API key, passed in a 0600 file deleted once
-//! healthy so it never shows in the process list. `RuntimeManager` starts it on demand, retries
-//! once on the CPU when the GPU backend fails, and stops it when idle.
-
 use std::io::Read;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -18,8 +14,6 @@ use super::spawn;
 
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(120);
 const HEALTH_POLL: Duration = Duration::from_millis(200);
-/// What the pinned `llama-server` logs once it has bound its port; one that finds the port taken
-/// logs an error and exits instead.
 const LISTENING: &[u8] = b"listening on";
 const STDERR_TAIL: usize = 2000;
 const MAX_BACKOFF: Duration = Duration::from_secs(10 * 60);
@@ -35,7 +29,6 @@ pub enum Device {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DeviceReason {
-    /// The GPU backend would not start or load the model, so this run is on the CPU.
     GpuFailed,
 }
 
@@ -51,7 +44,6 @@ pub struct LaunchSpec {
     pub model: PathBuf,
     pub ctx_size: u32,
     pub device: Device,
-    /// Model-specific server flags, e.g. `--embeddings` for the bundled embedder.
     pub extra: Vec<String>,
 }
 
@@ -75,22 +67,17 @@ pub fn locate() -> Option<PathBuf> {
 }
 
 pub struct LlamaServer {
-    /// Behind a mutex because `try_wait` needs `&mut Child`.
     child: Mutex<Child>,
     pid: u32,
     base_url: String,
     api_key: String,
     stderr: Arc<Mutex<Vec<u8>>>,
-    /// Set once the child's own log says it bound the port.
     listening: Arc<AtomicBool>,
-    /// Dropped after the child is killed.
     _guard: LifetimeGuard,
 }
 
 impl LlamaServer {
     pub fn start(spec: &LaunchSpec) -> Result<LlamaServer, String> {
-        // Another process could grab the port between release and the child's bind: the child
-        // then never says it is listening, so `wait_healthy` never trusts that port.
         let port = TcpListener::bind(("127.0.0.1", 0))
             .and_then(|listener| listener.local_addr())
             .map_err(|error| format!("could not find a free port: {error}"))?
@@ -125,8 +112,6 @@ impl LlamaServer {
             .args(["--parallel", "1", "--ctx-size"])
             .arg(spec.ctx_size.to_string())
             .args(["--threads", &threads.to_string()])
-            // No web UI, no slot inspection, no prompts kept in memory after their request, and
-            // no page in a browser allowed to read a reply (no origin is ever "none").
             .args(["--no-webui", "--no-slots", "--cache-ram", "0"])
             .args(["--cors-origins", "none"]);
         match spec.device {
@@ -159,7 +144,6 @@ impl LlamaServer {
             }
         };
 
-        // Drain on a thread so the pipe never fills.
         let stderr = Arc::new(Mutex::new(Vec::new()));
         let listening = Arc::new(AtomicBool::new(false));
         if let Some(mut pipe) = child.stderr.take() {
@@ -173,7 +157,6 @@ impl LlamaServer {
                     }
                     let mut tail = sink.lock().unwrap_or_else(|e| e.into_inner());
                     tail.extend_from_slice(&chunk[..n]);
-                    // Before trimming, so a line split across two reads is still found.
                     if tail
                         .windows(LISTENING.len())
                         .any(|bytes| bytes == LISTENING)
@@ -218,9 +201,6 @@ impl LlamaServer {
                     self.stderr_tail()
                 ));
             }
-            // No key: `/health` needs none, and the answer alone does not show who gave it.
-            // Another process holding the port can answer while our server fails to bind it, so
-            // the key and the prompts go nowhere until our own child reports the port as its own.
             let up = client
                 .get(format!("{}/health", self.base_url))
                 .send()
@@ -280,8 +260,6 @@ impl Drop for LlamaServer {
     }
 }
 
-/// Keeps a file that is plainly not a model away from the native parser. It is no integrity
-/// check: a model file is trusted like any other program the user chose to run.
 fn check_gguf(model: &Path) -> Result<(), String> {
     let mut magic = [0u8; 4];
     let is_gguf = std::fs::metadata(model).is_ok_and(|meta| meta.is_file())
@@ -296,7 +274,6 @@ fn check_gguf(model: &Path) -> Result<(), String> {
     }
 }
 
-/// Creates the directory itself at 0700: `create_dir_all` first would leave it at the default mode.
 fn write_key_file(dir: &Path, key: &str) -> Result<PathBuf, String> {
     use std::io::Write;
     let created = {
@@ -333,11 +310,7 @@ fn write_key_file(dir: &Path, key: &str) -> Result<PathBuf, String> {
 pub enum RuntimeCheck {
     ModelMissing,
     RuntimeMissing,
-    /// The last start failed on every device or the server died. Starting is allowed again
-    /// once the backoff is over.
-    Failed {
-        retry_due: bool,
-    },
+    Failed { retry_due: bool },
     Stopped,
     Running,
 }
@@ -346,7 +319,6 @@ pub enum RuntimeCheck {
 pub struct Connection {
     pub base_url: String,
     pub api_key: String,
-    /// Changes with every start, so the caller knows the first request after one is slow.
     pub generation: u64,
 }
 
@@ -354,11 +326,9 @@ pub struct RuntimeManager {
     binary: Option<PathBuf>,
     model: PathBuf,
     ctx_size: u32,
-    /// Model-specific server flags, e.g. `--embeddings` for the bundled embedder.
     extra: Vec<String>,
     server: Option<LlamaServer>,
     device: Option<DeviceInfo>,
-    /// After the GPU failed once for this model, later starts go straight to the CPU.
     prefer_cpu: bool,
     generation: u64,
     last_used: Instant,
@@ -367,12 +337,10 @@ pub struct RuntimeManager {
 }
 
 impl RuntimeManager {
-    /// A chat model: the runtime's default window, no extra flags.
     pub fn new(binary: Option<PathBuf>, model: PathBuf) -> Self {
         Self::with_launch(binary, model, 4096, Vec::new())
     }
 
-    /// The bundled embedder: its own window (`bert.context_length`) and embedding-only mode.
     pub fn embedder(binary: Option<PathBuf>, model: PathBuf, ctx_size: u32) -> Self {
         Self::with_launch(binary, model, ctx_size, vec!["--embeddings".to_string()])
     }
@@ -506,8 +474,6 @@ impl RuntimeManager {
     }
 }
 
-/// Full GPU offload first; when that fails, one retry on the CPU, which is reported rather than
-/// silent. `prefer_cpu` skips the GPU attempt that already failed for this model.
 fn start_with_fallback<S>(
     prefer_cpu: bool,
     mut launch: impl FnMut(Device) -> Result<S, String>,
@@ -628,7 +594,6 @@ mod tests {
         assert_eq!(manager.check(), RuntimeCheck::Stopped);
         assert_eq!(manager.device(), None);
 
-        // A binary that cannot run is a failed start, then a backoff.
         assert!(manager.ensure_running().is_err());
         assert_eq!(manager.check(), RuntimeCheck::Failed { retry_due: false });
         assert!(manager.ensure_running().unwrap_err().contains("restarting"));
@@ -655,14 +620,12 @@ mod tests {
         assert!(check_gguf(&dir.join("folder.gguf")).is_err());
         assert!(check_gguf(&dir.join("missing.gguf")).is_err());
 
-        // Refused before anything is spawned: the server binary here does not even exist.
         let spec = LaunchSpec::new(dir.join("llama-server"), dir.join("script.gguf"));
         let error = LlamaServer::start(&spec).err().unwrap();
         assert!(error.contains("is not a GGUF model file"), "{error}");
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// A listener that took the port answers `/health` while the real server fails to bind.
     #[cfg(unix)]
     #[test]
     fn a_stranger_on_the_port_gets_no_key_and_is_not_trusted() {

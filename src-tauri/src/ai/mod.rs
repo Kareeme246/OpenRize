@@ -1,8 +1,3 @@
-//! On-device AI categorization: the worker runs each closed entry through T0 rules, T1 personal
-//! (kNN over vectors from Apple's NLEmbedding or the bundled embedder, plus Create ML via the
-//! sidecar) and the one T2 language model `Settings::ai_llm` picks (Apple's via the sidecar, or a
-//! GGUF on our loopback `llama-server`); an arbiter blends them.
-
 pub mod apple;
 #[cfg(test)]
 mod bench;
@@ -30,9 +25,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use self::runtime::{Device, DeviceInfo, DeviceReason, RuntimeCheck};
 
-/// Emitted when an entry gets a fresh suggestion. Payload: `{ entryId }`.
 pub const EVENT_SUGGESTION_READY: &str = "suggestion-ready";
-/// Emitted whenever the engine status changes. Payload: `AiStatus`.
 pub const EVENT_AI_STATUS_CHANGED: &str = "ai-status-changed";
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -40,7 +33,6 @@ pub const EVENT_AI_STATUS_CHANGED: &str = "ai-status-changed";
 pub enum StatusProvider {
     Apple,
     Local,
-    /// No language model: none chosen, or no provider is installed (Windows, or a build without the sidecar).
     None,
 }
 
@@ -52,7 +44,6 @@ pub enum LlmState {
     Unavailable,
 }
 
-/// Why the language model cannot run; the UI maps each to a sentence.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum LlmReason {
@@ -93,7 +84,6 @@ pub enum EmbedState {
 #[serde(rename_all = "camelCase")]
 pub enum RuntimeState {
     Running,
-    /// Idle-killed; restarts on demand.
     Stopped,
     Unavailable,
 }
@@ -121,7 +111,6 @@ impl LlmView {
         }
     }
 
-    /// Apple's model was chosen but this build has no sidecar, or nothing runs on this platform.
     pub fn unsupported() -> Self {
         Self {
             provider: StatusProvider::None,
@@ -130,7 +119,6 @@ impl LlmView {
         }
     }
 
-    /// `ai_llm = none`. Windows has no other choice yet, so it keeps saying "unsupported".
     pub fn chosen_none() -> Self {
         Self {
             reason: if cfg!(target_os = "macos") {
@@ -142,7 +130,6 @@ impl LlmView {
         }
     }
 
-    /// `check` is `None` when no usable local model is selected.
     pub fn local(check: Option<RuntimeCheck>, loading: bool) -> Self {
         let unavailable = |reason| Self {
             provider: StatusProvider::Local,
@@ -176,8 +163,6 @@ pub fn local_runtime_state(check: Option<RuntimeCheck>) -> RuntimeState {
     }
 }
 
-/// `full` (T0+T1+T2) when the language model is ready, `fallback` (T0+T1) when the personal tier
-/// runs without it, else `rules`.
 pub fn engine_for(llm: LlmState, embed: EmbedState) -> &'static str {
     if llm == LlmState::Ready {
         "full"
@@ -201,13 +186,11 @@ pub struct AiStatus {
     pub runtime: RuntimeState,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device: Option<Device>,
-    /// Present when `device` is the CPU only because the GPU failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_reason: Option<DeviceReason>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub os: Option<String>,
     pub queued: u32,
-    /// Verdicts calibration can learn from so far; see `COLD_START_OUTCOMES`.
     pub outcomes: u32,
     pub calibrated: bool,
     pub retrain: String,
@@ -336,8 +319,6 @@ impl AiRuntime {
         }
     }
 
-    /// Asks the worker to stop its model processes and waits briefly for it. A worker in the
-    /// middle of a job may not answer in time; the process guards in `guard.rs` cover that.
     pub fn shutdown(&self, timeout: Duration) {
         self.shutdown.store(true, Ordering::SeqCst);
         self.nudge();
@@ -355,7 +336,6 @@ impl AiRuntime {
         }
     }
 
-    /// Skips the idle/power gate and the new-label threshold.
     pub fn request_retrain(&self) {
         self.retrain_requested.store(true, Ordering::SeqCst);
         self.nudge();

@@ -6,8 +6,7 @@ use super::LoginItemState;
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-// The installer's NSIS hooks delete this exact value on uninstall
-// (`src-tauri/windows/hooks.nsh`); keep the two in step.
+// See docs/adr/0006-windows-installer.md
 const VALUE: &str = "OpenRize";
 
 fn quoted(exe: &Path) -> String {
@@ -26,14 +25,10 @@ fn command() -> Result<String, String> {
 #[derive(Debug, PartialEq, Eq)]
 enum Registration {
     Current,
-    /// Without the flag, as earlier versions wrote it: opens the window each sign-in but is still
-    /// the user's choice.
     Legacy,
     Other,
 }
 
-/// Windows paths ignore case, and the install folder's case differs between
-/// releases (`openrize` in earlier releases, `OpenRize` now), so this does too.
 fn classify(value: &str, exe: &Path) -> Registration {
     let value = value.trim();
     if value.eq_ignore_ascii_case(&command_for(exe)) {
@@ -66,8 +61,6 @@ pub fn state() -> LoginItemState {
     }
 }
 
-/// Moves a value written by an earlier version onto the background command so people stop getting a
-/// window at every sign-in. Task Manager's override is left as the user set it.
 pub fn refresh() {
     if registration() == Some(Registration::Legacy) {
         if let (Ok(key), Ok(command)) = (CURRENT_USER.create(RUN), command()) {
@@ -76,8 +69,6 @@ pub fn refresh() {
     }
 }
 
-/// Task Manager stores 12 bytes per entry; an odd first byte means the
-/// user disabled it there.
 fn switched_off_in_task_manager() -> bool {
     CURRENT_USER
         .open(APPROVED)
@@ -92,8 +83,6 @@ pub fn set(enabled: bool) -> Result<(), String> {
     if enabled {
         key.set_string(VALUE, command()?)
             .map_err(|error| format!("could not register OpenRize: {error}"))?;
-        // Turning it on here overrides an earlier "Disabled" in Task
-        // Manager; Windows would otherwise keep skipping it.
         if let Ok(approved) = CURRENT_USER.open(APPROVED) {
             let _ = approved.remove_value(VALUE);
         }

@@ -1,7 +1,3 @@
-/**
- * A stretch of a timer's time as an entry defines it; `durationMs` is derived
- * by Rust, never edited.
- */
 export interface TimerSegment {
   id: number;
   startedAt: number;
@@ -86,17 +82,11 @@ export function timerLists(
   ];
 }
 
-/**
- * Rust owns the timestamps; the run in progress is `now - startedAt`, as
- * `Timer::run_span_at`, so `startedAt` must come from the wall clock `now` is
- * read from.
- */
 export function elapsedMs(timer: Timer, now: number): number {
   if (timer.startedAt === null) return timer.accumulatedMs;
   return timer.accumulatedMs + Math.max(0, now - timer.startedAt);
 }
 
-/** `1:02:03` above an hour, `02:03` below, never a width-jumping string. */
 export function formatDuration(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const hours = Math.floor(total / 3600);

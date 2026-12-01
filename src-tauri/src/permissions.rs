@@ -7,8 +7,6 @@ pub struct PermissionInfo {
     pub name: String,
     pub description: String,
     pub required: bool,
-    /// What is true of it right now. For Accessibility this comes from a probe
-    /// of the running process, not from the trust flag alone.
     pub state: AccessibilityState,
     pub granted: bool,
     pub settings_url: String,
@@ -26,9 +24,6 @@ pub use accessibility::{spawn_monitor, AccessibilityState, Monitor};
 )]
 mod platform;
 
-/// Every permission this platform has, with Accessibility described by
-/// `accessibility`, the state the monitor has worked out. A simulated
-/// Automation answer (dev builds only, see dev_tools.rs) replaces the real one.
 pub fn check_permissions(
     accessibility: AccessibilityState,
     automation: Option<bool>,
@@ -50,8 +45,6 @@ pub fn check_permissions(
     permissions
 }
 
-/// Shows macOS's own Accessibility prompt. Only ever called from a button the
-/// user pressed: a prompt on launch, or on every poll, would nag.
 pub fn request_accessibility() {
     platform::request_accessibility();
 }

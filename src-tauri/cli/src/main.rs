@@ -1,7 +1,3 @@
-//! rize: OpenRize from the terminal. Every operation is the app's own; rize
-//! parses arguments, reaches the app (see `client`) and prints the answer.
-//! `COMMANDS.md` lists every command and the app command behind it.
-
 mod client;
 mod dates;
 mod install;
@@ -715,8 +711,6 @@ fn run(args: &Args) -> Result<Outcome, Response> {
     let today = dates::today();
     let ask = |operation: Operation| Ok(Outcome::Answer(client.request(operation)));
     let time = |input: &str| dates::instant(input, false, today).map_err(invalid);
-    // A dry run never asks: it changes nothing, and sends the preview of the
-    // operation a destructive command would otherwise send.
     let confirm = |question: &str| {
         if args.dry_run {
             Ok(())
@@ -1278,7 +1272,6 @@ fn run(args: &Args) -> Result<Outcome, Response> {
     }
 }
 
-/// `tracking-hours.start` and `trackingHours.start` name the same setting.
 fn setting_path(key: &str) -> String {
     key.split('.')
         .map(|part| {
@@ -1341,8 +1334,6 @@ fn entry_filter(
     })
 }
 
-/// Asks on a terminal; elsewhere only `--yes` goes ahead, so a script never
-/// waits on a prompt or deletes by accident.
 fn confirm(yes: bool, question: &str) -> Result<(), Response> {
     if yes {
         return Ok(());

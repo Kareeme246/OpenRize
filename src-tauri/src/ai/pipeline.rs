@@ -1,6 +1,3 @@
-//! Everything after the database reads in one classification. The worker and the golden-set
-//! benchmark both call `label`, so the benchmark measures exactly what ships.
-
 use std::collections::{HashMap, HashSet};
 
 use super::arbiter::{self, Decision, Evidence, Label, Votes};
@@ -13,8 +10,6 @@ use super::rules::RuleHit;
 use super::Field;
 use crate::activity::{self, ActivitySegment};
 
-/// With more choices than this, only the fast tiers' top picks are sent to
-/// the model, to stay inside its 4,096-token context.
 const MAX_LLM_CATEGORIES: usize = 16;
 const MAX_LLM_PROJECTS: usize = 15;
 const FEW_SHOT_EXAMPLES: usize = 4;
@@ -170,9 +165,6 @@ pub fn label(inputs: Inputs<'_>, llm: Option<&mut dyn Provider>) -> Labeled {
                 description = first.description;
                 samples += first.samples;
                 latency_ms += first.latency_ms;
-                // Adaptive sampling: one call normally, two more when the
-                // model disagrees with (or has nothing to check against)
-                // the fast tiers, so vote share can measure its certainty.
                 let disagrees = |votes: &Votes, t1: &Option<Label>| match t1 {
                     Some(t1) => votes.top() != Some(t1),
                     None => true,
@@ -261,9 +253,6 @@ pub fn label(inputs: Inputs<'_>, llm: Option<&mut dyn Provider>) -> Labeled {
         None
     };
 
-    // A private window's detail is read for this classification and then
-    // forgotten, so nothing stored may repeat it: not a rule's pattern in
-    // the "Why" line, not a sentence written from its titles.
     let any_private = segments.iter().any(|segment| segment.private);
     if any_private {
         for decision in [&mut category, &mut project].into_iter().flatten() {
@@ -279,8 +268,6 @@ pub fn label(inputs: Inputs<'_>, llm: Option<&mut dyn Provider>) -> Labeled {
     }
 }
 
-/// With too many choices for the model's context, keep cold choices (so new
-/// categories get a chance) and the fast tiers' top picks, truncated to `max`.
 fn shortlist<'a>(
     choices: &'a [Choice],
     max: usize,
@@ -311,8 +298,6 @@ fn shortlist<'a>(
     ranked
 }
 
-/// Corrections come first: an entry the user had to fix is exactly where the
-/// model needs the hint.
 fn few_shot(
     neighbors: &[knn::Neighbor<'_>],
     categories: &[Choice],
@@ -343,8 +328,6 @@ fn few_shot(
         .collect()
 }
 
-/// Share of active time whose title, URL, or domain names each project (its
-/// name, or one of its comma- or line-separated AI hints).
 fn mentions(projects: &[Choice], segments: &[ActivitySegment]) -> HashMap<Label, f64> {
     let mut active_ms = 0u64;
     let mut covered: HashMap<Label, u64> = HashMap::new();

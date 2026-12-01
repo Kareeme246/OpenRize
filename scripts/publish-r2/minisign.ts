@@ -2,7 +2,6 @@ import { createHash, createPublicKey, verify } from "node:crypto";
 
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 
-/** Both Tauri's public key and its `.sig` files are base64-wrapped minisign text files. */
 const unwrap = (text: string) =>
   Buffer.from(text.trim(), "base64")
     .toString("utf8")
@@ -15,11 +14,6 @@ function field(line: string | undefined, length: number, what: string) {
   return bytes;
 }
 
-/**
- * Verifies a Tauri updater signature over `bytes` and returns its trusted comment, which the
- * signature also covers. `publicKey` is the updater `pubkey` from tauri.conf.json. Only minisign's
- * prehashed form (`ED`, BLAKE2b-512) is accepted: it is the one Tauri writes.
- */
 export function verifyMinisign(
   bytes: Uint8Array,
   signature: string,

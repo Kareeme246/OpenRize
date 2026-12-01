@@ -16,10 +16,6 @@ export interface TimerSectionsApi {
 
 let cachedSections: TimerSection[] | null = null;
 
-/**
- * The Stopwatches page's sections; Rust owns them like timers, so state is
- * replaced from each command's full list, never patched.
- */
 export function useTimerSections(): TimerSectionsApi {
   const [sections, setSectionsState] = useState<TimerSection[]>(
     () => cachedSections ?? [],

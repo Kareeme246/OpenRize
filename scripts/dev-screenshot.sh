@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Launches an isolated `tauri dev` instance, screenshots its window once ready, tears the tree down,
-# prints the path. Safe to run concurrently: each run has its own free port and Tauri `identifier`.
-# macOS only (System Events + screencapture; Tauri has no WebDriver backend for macOS).
 set -euo pipefail
 set -m
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -32,8 +29,6 @@ PORT="$(find_free_port)"
 echo "==> starting isolated tauri dev on port $PORT (log: $LOG_FILE)" >&2
 CONFIG_OVERRIDE=$(printf '{"identifier":"com.offlinestudios.openrize.devshot%s","build":{"beforeDevCommand":"vite --port %s --strictPort","devUrl":"http://localhost:%s"}}' "$PORT" "$PORT" "$PORT")
 
-# Not through pnpm: pnpm 12 re-execs itself in a new process group, which
-# would leave the app and Vite outside DEV_PGID and alive after cleanup.
 PATH="$PWD/node_modules/.bin:$PATH" bash scripts/tauri.sh dev --no-watch -c "$CONFIG_OVERRIDE" >"$LOG_FILE" 2>&1 &
 DEV_PGID=$!
 
@@ -60,9 +55,6 @@ fi
 
 sleep 2
 
-# A raw wry/AppKit window has no AppleScript dictionary, so System Events' accessibility proxy
-# exposes position/size but not a CGWindowID. Bring it forward at a known on-screen spot (a restored
-# position may be off-screen), then look the CGWindowID up through CoreGraphics below.
 HAS_WINDOW=""
 for _ in $(seq 1 20); do
   HAS_WINDOW="$(osascript -e "tell application \"System Events\" to get exists (first window of (first process whose unix id is $BIN_PID))" 2>/dev/null || true)"
@@ -80,8 +72,6 @@ set frontmost of proc to true
 set position of window 1 of proc to {40, 40}
 end tell" >/dev/null
 
-# Capture by window id, not by screen rectangle: a rectangle grabs whatever
-# is on top there, which is the installed OpenRize whenever it is running.
 WINDOW_ID="$(osascript -l JavaScript -e '
 ObjC.import("CoreGraphics");
 function run(argv) {

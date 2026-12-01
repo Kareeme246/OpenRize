@@ -11,9 +11,6 @@ members = ["core", "cli"]
 resolver = "2"
 
 [lib]
-# The `_lib` suffix may seem redundant but it is necessary
-# to make the lib name unique and wouldn't conflict with the bin name.
-# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "openrize_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
@@ -35,8 +32,6 @@ uuid = { version = "1", features = ["v4", "v7", "serde"] }
 url = "2"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 regex = "1"
-# No `zip` feature: releases ship a bare NSIS installer on Windows and an .app.tar.gz on macOS
-# (whose tar and flate2 are unconditional there), so the plugin's zip extraction would be dead code.
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "blocking", "rustls-no-provider", "system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
@@ -44,13 +39,9 @@ semver = "1"
 printpdf = { version = "=0.8.2", default-features = false, features = ["png", "jpeg"] }
 tauri-plugin-dialog = "2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-# One running copy per data dir: two processes sharing activity.db each leave
-# the other's open segment behind, and one left open runs a session forever.
 tauri-plugin-single-instance = "2"
 trash = "5.2.9"
 
-# Windows reads GetLastInputInfo itself (capture/windows.rs `idle_ms`): this
-# crate subtracts two tick counts as u32 and wraps when input lands between.
 [target.'cfg(not(windows))'.dependencies]
 user-idle3 = "0.7.3"
 
@@ -63,7 +54,6 @@ objc2-foundation = { version = "0.3", features = ["NSString", "NSProcessInfo", "
 objc2-app-kit = { version = "0.3", features = ["NSWorkspace", "NSRunningApplication", "NSResponder", "NSWindow", "NSPanel", "NSSound"] }
 block2 = "0.6"
 
-# Same versions tao already pulls in, so Windows builds carry one copy of each.
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
 windows = { version = "0.61", features = [

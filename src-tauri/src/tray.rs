@@ -1,6 +1,3 @@
-//! Menu-bar (macOS) or notification-area (Windows) icon, icon only (decision T1).
-//! Left click opens the Pulse panel; right click opens the native menu.
-
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuBuilder, MenuEvent, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -16,9 +13,6 @@ const QUIT: &str = "quit";
 const PAUSE_PREFIX: &str = "pause:";
 const MAX_LABEL_CHARS: usize = 32;
 
-/// Template images: black with alpha, so macOS tints the glyph and no brand colour
-/// can appear. Cut from `app-icon.png` with ImageMagick at 44px (18pt on retina);
-/// tray-idle.png additionally paints out the centre bead.
 fn glyph(active: bool) -> Image<'static> {
     let template = if active {
         tauri::include_image!("icons/tray-active.png")
@@ -45,7 +39,6 @@ pub fn init(app: &AppHandle, timers: &[Timer]) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Idempotent: a redundant call is a no-op.
 pub fn set_enabled(app: &AppHandle, enabled: bool, timers: &[Timer]) -> tauri::Result<()> {
     let mounted = app.tray_by_id(TRAY_ID).is_some();
     match (enabled, mounted) {
@@ -59,23 +52,16 @@ pub fn set_enabled(app: &AppHandle, enabled: bool, timers: &[Timer]) -> tauri::R
     }
 }
 
-/// Called on every mutation, never on a timer; the menu is built when it opens.
 pub fn refresh(app: &AppHandle, timers: &[Timer]) -> tauri::Result<()> {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        // Sets icon and template flag together; doing it in two calls flickers.
         tray.set_icon_with_as_template(Some(glyph(any_running(timers))), true)?;
         tray.set_tooltip(Some(tooltip(timers)))?;
     }
 
-    // The tray can pause a timer behind the window's back, so the authoritative
-    // list is broadcast for the frontend to adopt.
     let _ = app.emit(crate::EVENT_TIMERS_CHANGED, timers);
     Ok(())
 }
 
-/// Repaints just the glyph when its colour should change without any timer
-/// changing (Windows light/dark). A taskbar-only colour change may not reach
-/// here and shows up at the next icon change.
 pub fn restyle(app: &AppHandle) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
@@ -96,7 +82,6 @@ fn current_timers(app: &AppHandle) -> Vec<Timer> {
 }
 
 pub fn show_main_window(app: &AppHandle) {
-    // A background launch (`rize app start`) starts with no Dock icon.
     #[cfg(target_os = "macos")]
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
     if let Some(window) = app.get_webview_window("main") {
@@ -126,12 +111,8 @@ fn build_menu(app: &AppHandle, timers: &[Timer]) -> tauri::Result<Menu<Wry>> {
     let mut builder = MenuBuilder::new(app);
 
     if running.is_empty() {
-        // A disabled item is the only honest way to say "nothing here" in a
-        // native menu; an empty menu looks broken.
         builder = builder.item(&disabled(app, "nothing-running", "Nothing running")?);
     } else {
-        // Native menus have no right-aligned action column, so each item *is*
-        // the action, labelled with the timer it pauses.
         for timer in running {
             let label = format!("Pause {}", shorten(&timer.label, MAX_LABEL_CHARS));
             builder = builder.item(
@@ -157,9 +138,6 @@ fn disabled(app: &AppHandle, id: &str, text: &str) -> tauri::Result<tauri::menu:
     MenuItemBuilder::with_id(id, text).enabled(false).build(app)
 }
 
-/// The panel opens on left button down, like a native menu-bar item. The menu
-/// opens on `platform::MENU_BUTTON_STATE` (down on macOS, up on Windows). A
-/// double click (Windows only) opens the app.
 fn on_tray_icon_event(tray: &TrayIcon, event: TrayIconEvent) {
     let app = tray.app_handle();
     match event {
@@ -185,9 +163,6 @@ fn on_tray_icon_event(tray: &TrayIcon, event: TrayIconEvent) {
     }
 }
 
-/// Opens the native menu, attached only while open: attached, macOS opens it on
-/// every click, left included, leaving none for the panel. Built fresh from the
-/// timers, so never stale.
 fn show_menu(tray: &TrayIcon) {
     let app = tray.app_handle();
     crate::pulse::hide(app);
@@ -222,7 +197,6 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     }
 }
 
-/// Char-boundary safe, so a multi-byte label can never panic the menu build.
 fn shorten(label: &str, max_chars: usize) -> String {
     let mut shortened: String = label.chars().take(max_chars).collect();
     if label.chars().count() > max_chars {

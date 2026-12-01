@@ -1,7 +1,3 @@
-//! Isotonic calibration (PAV with Laplace smoothing) mapping the arbiter's raw score
-//! to the user's actual accept rate, so a displayed "90%" means about 9 in 10 accepted.
-//! Rule hits are p = 1.0 and are neither calibrated nor used as samples.
-
 use serde::{Deserialize, Serialize};
 
 use super::{COLD_START_CAP, COLD_START_OUTCOMES};
@@ -30,7 +26,6 @@ impl Calibrator {
         }
         sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
 
-        // Identical scores start in one block, so ties can't become two knots.
         let mut initial: Vec<Block> = Vec::new();
         let mut previous: Option<f64> = None;
         for (raw, accepted) in &sorted {
@@ -100,7 +95,6 @@ impl Block {
     }
 }
 
-/// Pool adjacent violators; blocks must arrive in ascending `x` order.
 fn pav(blocks: impl IntoIterator<Item = Block>) -> Vec<Block> {
     let mut out: Vec<Block> = Vec::new();
     for block in blocks {

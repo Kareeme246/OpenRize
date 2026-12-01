@@ -1,6 +1,3 @@
-//! Reaching OpenRize's data through the running app's local endpoint, or,
-//! with the app closed, straight from its stores. rize never creates the data.
-
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Mutex, MutexGuard};
@@ -26,8 +23,6 @@ struct Target {
 
 pub struct Client {
     target: Mutex<Target>,
-    /// Whether the folder was derived (no `--data-dir`); it can change when
-    /// `start_app` moves the data on its first run.
     follows_app: bool,
 }
 
@@ -59,8 +54,6 @@ impl Client {
         self.target().data_dir.clone()
     }
 
-    /// An updated Windows app's first run moves the data from the roaming folder
-    /// to the local one; looks again so a rize that started the app follows.
     fn follow_app(&self) {
         if !self.follows_app {
             return;
@@ -94,8 +87,6 @@ impl Client {
                 "OpenRize is not running. Start it with `rize app start`.",
             );
         }
-        // A move the app did not finish leaves the database possibly apart
-        // from its journal; only the app, starting, may touch it then.
         if self.follows_app
             && paths::local_data_dir().is_some_and(|local| data_location::move_unfinished(&local))
         {
@@ -185,7 +176,6 @@ impl Client {
     }
 }
 
-/// `RIZE_APP`, else the `openrize` next to rize, else the installed app.
 pub fn app_executable() -> Result<PathBuf, String> {
     if let Some(path) = std::env::var_os(APP_ENV) {
         return Ok(PathBuf::from(path));
@@ -202,9 +192,6 @@ pub fn app_executable() -> Result<PathBuf, String> {
     )
 }
 
-/// The app next to rize is as trusted as rize itself (a dev build is found this
-/// way, unsigned). An app found by looking around the machine is only one
-/// OpenRize signed: anything can sit at a known path or claim the identifier.
 fn choose(
     sibling: Option<PathBuf>,
     installed: Vec<PathBuf>,
@@ -236,8 +223,6 @@ fn choose(
     })
 }
 
-/// Whether the bundle holding `executable` is the OpenRize app signed with
-/// OpenRize's Developer ID, the team `install.sh` requires of the CLI.
 #[cfg(target_os = "macos")]
 fn signed_by_openrize(executable: &Path) -> bool {
     let Some(bundle) = bundle(executable) else {
@@ -257,7 +242,6 @@ fn signed_by_openrize(executable: &Path) -> bool {
         .is_ok_and(|status| status.success())
 }
 
-/// Only its own installer's folders are searched here, and nothing is checked.
 #[cfg(not(target_os = "macos"))]
 fn signed_by_openrize(_: &Path) -> bool {
     true
@@ -272,7 +256,6 @@ fn installed_apps() -> Vec<PathBuf> {
             PathBuf::from(home).join("Applications/openrize.app"),
         ));
     }
-    // Anywhere else Spotlight knows the app to be.
     if let Ok(found) = Command::new("/usr/bin/mdfind")
         .arg(format!(
             "kMDItemCFBundleIdentifier == '{}'",
@@ -289,7 +272,6 @@ fn installed_apps() -> Vec<PathBuf> {
     apps
 }
 
-/// NTFS ignores case, so installs from before the folder was `OpenRize` match too.
 #[cfg(windows)]
 fn installed_apps() -> Vec<PathBuf> {
     ["LOCALAPPDATA", "ProgramFiles"]
@@ -304,8 +286,6 @@ fn installed_apps() -> Vec<PathBuf> {
     Vec::new()
 }
 
-/// The first app version that serves rize and starts in the background. An
-/// older app would only open its window, so rize never launches one.
 const FIRST_RIZE_VERSION: (u64, u64, u64) = (0, 8, 10);
 
 fn check_version(executable: &Path) -> Result<(), String> {
@@ -348,8 +328,6 @@ fn bundle(executable: &Path) -> Option<&Path> {
 
 fn launch(executable: &Path, show: bool) -> Result<(), String> {
     let mut command = match bundle(executable).filter(|_| cfg!(target_os = "macos")) {
-        // Through LaunchServices, as a Finder launch would be; `-g` keeps the
-        // terminal in front.
         Some(bundle) => {
             let mut command = Command::new("/usr/bin/open");
             if !show {
@@ -380,7 +358,6 @@ fn launch(executable: &Path, show: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Runs the app outside this terminal's session so closing it does not end the app.
 #[cfg(unix)]
 fn detach(command: &mut Command) {
     use std::os::unix::process::CommandExt;
@@ -396,7 +373,6 @@ fn detach(command: &mut Command) {
 #[cfg(windows)]
 fn detach(command: &mut Command) {
     use std::os::windows::process::CommandExt;
-    /// No console, and outside the caller's Ctrl+C group.
     const DETACHED_PROCESS: u32 = 0x0000_0008;
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
@@ -455,12 +431,10 @@ mod tests {
         let (sibling, fixed, planted, moved) = ("/dev/openrize", "/fixed", "/planted", "/moved");
         let found = [fixed, planted, moved];
 
-        // The build next to rize needs no signature, and is never checked.
         assert_eq!(
             chosen(Some(sibling), &found, &[sibling, fixed], &[]),
             Ok(sibling.into())
         );
-        // A missing sibling falls through to the first signed app that exists.
         assert_eq!(
             chosen(
                 Some(sibling),
@@ -479,7 +453,6 @@ mod tests {
             Ok(moved.into())
         );
 
-        // Unsigned apps are refused by name, at a fixed path or from Spotlight.
         let refused = chosen(None, &found, &[fixed, planted], &[]).unwrap_err();
         assert!(
             refused.contains("/fixed is not signed by OpenRize"),
@@ -495,8 +468,6 @@ mod tests {
             .contains("Could not find the OpenRize app"));
     }
 
-    /// The real `codesign`, on a bundle that claims OpenRize's identifier
-    /// under an ad-hoc signature, as a planted one would.
     #[cfg(target_os = "macos")]
     #[test]
     fn a_bundle_that_only_claims_the_identifier_is_not_openrize() {

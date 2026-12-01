@@ -48,7 +48,6 @@ export function dayTotals(
     });
   }
   for (const day of totals) {
-    // Fixed order by category, so a colour sits in the same place every day.
     day.slices.sort((a, b) => {
       const left = categoryById.get(a.key)?.sort ?? Number.MAX_SAFE_INTEGER;
       const right = categoryById.get(b.key)?.sort ?? Number.MAX_SAFE_INTEGER;
@@ -58,10 +57,6 @@ export function dayTotals(
   return totals;
 }
 
-/**
- * Titles are left to the Day view: truncated entry titles were unreadable at
- * this size.
- */
 export function MonthView({
   gridStart,
   weeks,

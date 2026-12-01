@@ -1,6 +1,5 @@
 import type { TimeEntry, TimesheetFilters } from "./types";
 
-/** Local-midnight edges (including DST changes) partition overlapping entries. */
 function overlap(entry: TimeEntry, start: number, end: number): number {
   return Math.max(
     0,
@@ -123,11 +122,6 @@ function byTotal(a: Builder, b: Builder): number {
   return b.ms - a.ms || a.key.localeCompare(b.key);
 }
 
-/**
- * Timesheet matrix: a row per project or category, a cell per bucket between
- * `edges`. Every entry lands in exactly one row (`NONE` if unset); a midnight-
- * spanning entry counts in each day's review count but once in a total.
- */
 export function buildSheet(
   entries: TimeEntry[],
   edges: number[],

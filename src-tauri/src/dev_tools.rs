@@ -1,15 +1,9 @@
-//! Developer-only controls for testing permission and onboarding states by hand. They simulate:
-//! never TCC, the onboarding marker (shared with the installed app) or app data. Commands
-//! refuse unless `allowed` passes, which a release build never does (debug_assertions off).
-
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::onboarding::Rerun;
 use crate::permissions::{AccessibilityState, Monitor};
 
-/// Dev scripts run under sub-identifiers of the release one (`.dev`, `.devshotNNNN`,
-/// `.driveNNNN`), each with its own app data. The release identifier never qualifies.
 pub fn allowed(identifier: &str, debug_build: bool) -> bool {
     debug_build
         && identifier
@@ -65,9 +59,6 @@ pub fn dev_simulate_automation(app: AppHandle, granted: Option<bool>) -> Result<
     Ok(())
 }
 
-/// The simulation a re-run of the first-run screen needs. While Accessibility is off or a
-/// restart is needed the screen opens onto a button; any other state would hide it or strand
-/// its disabled button, so those become a simulated "not granted".
 fn rerun_simulation(current: AccessibilityState) -> Option<AccessibilityState> {
     match current {
         AccessibilityState::NotGranted | AccessibilityState::RelaunchRequired => None,

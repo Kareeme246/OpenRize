@@ -35,7 +35,6 @@ impl Live for App<'_> {
 
     fn quit(&self) {
         let app = self.0.clone();
-        // Answer first; `exit` runs the same shutdown as the tray's Quit.
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(200));
             app.exit(0);
@@ -83,8 +82,6 @@ impl Live for App<'_> {
                     .and_then(|store| store.snapshot().ok());
                 if let Some(timers) = timers {
                     if matches!(operation, O::TimerStart { .. } | O::TimerTagStart { .. }) {
-                        // Started by hand: whatever runs now (the timer and its
-                        // tag's links) is no longer work an account switch paused.
                         let running: Vec<String> = timers
                             .iter()
                             .filter(|timer| timer.is_running())

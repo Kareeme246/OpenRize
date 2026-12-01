@@ -2,12 +2,6 @@ import { type ReactNode, useId, useState } from "react";
 import { formatDuration, formatHours } from "../lib/format";
 import { Tooltip } from "./Tooltip";
 
-/**
- * Small SVG charts. Identity is never colour alone: every chart ships a named
- * legend, a surface gap between touching marks and a hover tooltip, and views
- * also offer the numbers as a table.
- */
-
 export interface Slice {
   key: string;
   label: string;
@@ -86,7 +80,6 @@ export function Donut({
   const sorted = [...slices]
     .filter((s) => s.ms > 0)
     .sort((a, b) => b.ms - a.ms);
-  // Folding a single group into "Other" would only hide its name.
   const keep =
     sorted.length > maxLegend + (foldLone ? 0 : 1) ? maxLegend : sorted.length;
   const shown = sorted.slice(0, keep);

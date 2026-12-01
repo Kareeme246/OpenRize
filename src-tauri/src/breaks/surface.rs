@@ -1,7 +1,3 @@
-//! The reminder panel: a borderless window anchored in the active display's work area,
-//! created on first need, hidden between uses and sized by its page. It never takes
-//! focus: a non-activating `NSPanel` on macOS, builder flags on Windows (see `create`).
-
 use std::sync::Mutex;
 
 use crate::settings::NotificationPlacement;
@@ -25,8 +21,6 @@ struct Placement {
     show_when_sized: bool,
 }
 
-/// No window call is made while the placement lock is held: showing or hiding a window
-/// can deliver events synchronously.
 pub fn sync(app: &AppHandle, visible: bool) {
     let existing = app.get_webview_window(LABEL);
     let show_when_sized = remember(app, |placement| {
@@ -78,8 +72,6 @@ pub fn resize(app: &AppHandle, width: f64, height: f64) {
     place(app, &window, size);
     if show {
         let _ = window.show();
-        // The window server learns the "does not activate the app" tag only once the window
-        // is on screen, so state it again now. On Windows this re-asserts topmost.
         crate::panel::prevent_activation(&window);
     }
 }
@@ -156,13 +148,9 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .always_on_top(true)
         .skip_taskbar(true)
         .visible(false)
-        // Windows: tao gives a non-focusable window WS_EX_NOACTIVATE and shows an unfocused
-        // one with SW_SHOWNOACTIVATE on every show, so it never takes focus.
         .focused(false)
         .focusable(false)
         .accept_first_mouse(true)
-        // Best effort: keeps the panel out of screen shares. Dev builds stay capturable
-        // so `pnpm dev:drive` can screenshot it.
         .content_protected(!cfg!(debug_assertions))
         .build()?;
     crate::panel::make_panel(&window, crate::panel::Kind::Reminder);

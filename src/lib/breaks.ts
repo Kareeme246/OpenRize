@@ -1,8 +1,3 @@
-/**
- * Mirror of the break types in src-tauri/src/breaks; Rust owns the state
- * machine.
- */
-
 export type BreakSource = "interval" | "scheduled" | "manual" | "idle";
 export type BreakPhase = "idle" | "due" | "nudge" | "onBreak" | "over";
 
@@ -89,7 +84,6 @@ export function formatCountdown(ms: number): string {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-/** `5-minute`, `1h 30m`: a planned length inside a sentence. */
 export function formatPlanned(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / MINUTE_MS));
   if (minutes < 60) return `${minutes}-minute`;
@@ -113,10 +107,6 @@ export function formatUntil(ms: number): string {
   return `in ${Math.floor(minutes / 60)}h${rest === 0 ? "" : ` ${rest}m`}`;
 }
 
-/**
- * A break taken on purpose (Take a break now, or Start break on a reminder).
- * Rest credited from idle time resets the work clock but is not one.
- */
 export function isOfficialBreak(entry: BreakEntry): boolean {
   switch (entry.source) {
     case "manual":
@@ -129,10 +119,6 @@ export function isOfficialBreak(entry: BreakEntry): boolean {
   }
 }
 
-/**
- * Official breaks actually taken, as drawn on the Calendar; inactivity draws
- * nothing.
- */
 export function takenBreaks(entries: BreakEntry[]): BreakEntry[] {
   return entries.filter(
     (entry) =>

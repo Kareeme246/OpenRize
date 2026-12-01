@@ -1,7 +1,3 @@
-//! AI effectiveness: how often suggestions are accepted, auto-approved or changed, which
-//! tier decided them, whether displayed confidence kept its promise, and what an auto-accept
-//! threshold would have done. Computed from the latest suggestion per entry and field.
-
 use std::collections::BTreeMap;
 
 use rusqlite::{params, Connection};
@@ -37,8 +33,6 @@ pub struct ThresholdPreview {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalibrationReport {
-    /// Displayed confidence vs actual accept rate over the period (model
-    /// suggestions with a verdict; rule hits are certain by definition).
     pub bins: Vec<ReliabilityBin>,
     pub samples: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -94,7 +88,6 @@ impl Row {
         self.engine == "rules"
     }
 
-    /// Rows from before P4 have no tier; the engine is the best guess.
     fn tier(&self) -> &str {
         match self.tier.as_deref() {
             Some(tier) => tier,
@@ -108,8 +101,6 @@ impl Row {
         matches!(self.outcome.as_deref(), Some("changed" | "rejected"))
     }
 
-    /// Whether this row tells calibration anything: a person's verdict, or
-    /// an auto-approval that stood for a day.
     fn verdict(&self, now: u64) -> Option<bool> {
         match self.outcome.as_deref() {
             Some("accepted") => Some(true),
@@ -361,8 +352,6 @@ mod tests {
             row("c", 0.92, Some("accepted")),
             row("d", 0.5, None),
         ];
-        // Cold start: every model score is capped at 90%, so nothing clears
-        // 95% and the preview says so.
         let cold = summarize(&rows, None, 30, NOW);
         assert_eq!(preview(&cold, 95).auto_approved, 0);
         assert_eq!(preview(&cold, 90).auto_approved, 3);

@@ -7,8 +7,6 @@ import Pulse from "./Pulse";
 import Reminder from "./Reminder";
 import "./styles/app.css";
 
-// One bundle, three windows: the menu-bar panel is the `pulse` window and the
-// top-right break panel is the `reminder` window.
 const label = getCurrentWindow().label;
 if (label === "pulse") document.documentElement.classList.add("pulse-window");
 if (label === "reminder")

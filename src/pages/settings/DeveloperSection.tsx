@@ -17,15 +17,9 @@ function readAdvancedDeveloperMode(): boolean {
 function writeAdvancedDeveloperMode(on: boolean): void {
   try {
     window.localStorage.setItem(ADVANCED_DEVELOPER_MODE_KEY, on ? "1" : "0");
-  } catch {
-    // Storage can be blocked; the switch still works for this session.
-  }
+  } catch {}
 }
 
-/**
- * Dev builds only (the caller gates on `DEV_TOOLS`). One switch that reveals
- * the developer tools, so a dev build's Settings otherwise looks shipped.
- */
 export function DeveloperSection() {
   const [enabled, setEnabled] = useState(readAdvancedDeveloperMode);
 

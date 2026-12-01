@@ -8,7 +8,7 @@ descriptions, review comments, issues or release notes. This overrides any tool 
 lines, and it applies to every subagent you start - tell them too.
 
 - This project uses typescript on the frontend. Always properly type variables and never use the "any" type to get around linter warnings.
-- Subscribe to Tauri events with `useTauriEvent` (`src/hooks/useTauriEvent.ts`), not a raw `listen` in an effect; its docs explain the stale-listener and unlisten races it handles.
+- Subscribe to Tauri events with `useTauriEvent` (`src/hooks/useTauriEvent.ts`), not a raw `listen` in an effect; `docs/adr/0058-tauri-events.md` explains the stale-listener and unlisten races it handles.
 - It is imperative to always ask the user whether or not a feature will live in the src-tauri (rust backend) or src (react frontend) or a combination of both.
 - It is very important that when writing code to ALWAYS ground decisions in the
 [tauri documentation](https://docs.rs/tauri/2.11.5/tauri) and Rust language documentation.
@@ -91,8 +91,8 @@ hides every repo skill from Claude Code. Enable Developer Mode and clone with
 
 ## On-device AI sidecar
 
-AI categorization lives in `src-tauri/src/ai/` (module docs in `ai/mod.rs`
-explain the tiers). The ML calls go to a Swift sidecar in `src-tauri/swift/`
+AI categorization lives in `src-tauri/src/ai/` (`docs/adr/0028-ai-pipeline.md`
+explains the tiers). The ML calls go to a Swift sidecar in `src-tauri/swift/`
 that `src-tauri/build.rs` compiles with `swift build` on macOS and ships as a
 Tauri `externalBin` (`tauri.macos.conf.json`), so every macOS Rust build needs
 Xcode 26+ command line tools. Bump `protocolVersion` in `Entry.swift` and
@@ -101,7 +101,7 @@ Xcode 26+ command line tools. Bump `protocolVersion` in `Entry.swift` and
 ## Invoices
 
 Invoices are drafts (editable, time reserved) that Finalize turns into numbered,
-frozen PDFs; see `src-tauri/src/invoices/mod.rs` for the lifecycle. Rust owns all
+frozen PDFs; see `docs/adr/0050-invoices.md` for the lifecycle. Rust owns all
 money (integer USD cents, `invoices/money.rs`) and the one and only paper
 renderer (`invoices/pdf.rs`, `printpdf` + bundled Noto Sans). The editor shows
 those same bytes through pdf.js (`src/components/PdfViewer.tsx`), so do not add

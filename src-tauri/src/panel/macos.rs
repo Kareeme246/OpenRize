@@ -48,9 +48,6 @@ define_class!(
     }
 );
 
-/// The reminder never takes focus: non-activating on every Space. Pulse takes key focus (never
-/// main) so tiling window managers leave it alone, and opens on the current Space, including a
-/// full-screen app's.
 pub fn make_panel(window: &WebviewWindow, kind: Kind) {
     let target = window.clone();
     let _ = window.run_on_main_thread(move || {
@@ -83,8 +80,6 @@ pub fn make_panel(window: &WebviewWindow, kind: Kind) {
                 );
             }
             Kind::Pulse => {
-                // Panels hide when the app deactivates; the blur handler already
-                // hides this one, and two paths racing to hide it confuse the toggle.
                 panel.setHidesOnDeactivate(false);
                 panel.setCollectionBehavior(
                     panel.collectionBehavior()
@@ -108,9 +103,6 @@ pub fn prevent_activation(window: &WebviewWindow) {
         let mask = panel.styleMask();
         panel.setStyleMask(mask - NSWindowStyleMask::NonactivatingPanel);
         panel.setStyleMask(mask | NSWindowStyleMask::NonactivatingPanel);
-        // The style mask alone does not stop a click from activating the app
-        // (the mask bit is only honoured when the window is created with it).
-        // AppKit's own flag for it is private, so it is used only when present.
         let selector = objc2::sel!(_setPreventsActivation:);
         if panel.respondsToSelector(selector) {
             // SAFETY: the selector takes one BOOL and returns nothing.

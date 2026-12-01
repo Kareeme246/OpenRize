@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Launch an isolated OpenRize instance, drive its real webview UI, read the result back, and tear it
-# down. macOS only. Interactive sibling of dev-screenshot.sh; sessions are namespaced by checkout so
-# worktrees never touch each other's. Workflow: .agents/skills/drive-app/SKILL.md
 set -euo pipefail
 set -m
 
@@ -73,7 +70,6 @@ die() {
   exit 1
 }
 
-# A usage error exits 2 so callers can tell it from a runtime failure.
 die_usage() {
   echo "app-drive: $*" >&2
   exit 2
@@ -111,8 +107,6 @@ live_sessions() {
   done < <(all_sessions)
 }
 
-# With a second argument, a session directory without a meta file still loads (empty fields) so stop
-# --all can clear it.
 load_session() {
   local id="$1" lenient="${2:-}" dir
   dir="$(session_dir "$id")"
@@ -127,8 +121,6 @@ load_session() {
   SESSION_DIR="$dir"
 }
 
-# The app binary is the only process in the session's process group matching the dev binary path,
-# so the session -> pid mapping is exact even with other agents' instances running.
 session_pid() {
   local dir pgid pid
   dir="$(session_dir "$1")"
@@ -201,7 +193,6 @@ osa_probe() {
   fi
 }
 
-# check_permission <id> <fail|warn> <probe source> <note on the bad case> <fix text>
 check_permission() {
   local id="$1" bad="$2" source="$3" note="$4" fix="$5" out
   local rerun="rerun scripts/app-drive.sh doctor; if it keeps failing, the probe itself is broken - report the detail above"
@@ -329,15 +320,11 @@ cmd_start() {
   rm -rf "$dir"
   mkdir -p "$dir/config" "$dir/shots"
 
-  # Both required for isolation: identifier scopes Tauri's app_data_dir; XDG_CONFIG_HOME scopes
-  # settings.rs::config_dir(), which is not identifier-scoped.
   local overrides
   overrides=$(printf '{"identifier":"%s","build":{"beforeDevCommand":"vite --port %s --strictPort","devUrl":"http://localhost:%s"}}' \
     "$identifier" "$port" "$port")
 
   echo "==> starting isolated instance $id on port $port" >&2
-  # Not through pnpm: pnpm 12 re-execs in a new process group, putting the app and Vite outside
-  # $pgid so start could not find them and stop could not kill them.
   PATH="$REPO_ROOT/node_modules/.bin:$PATH" XDG_CONFIG_HOME="$dir/config" \
     nohup bash scripts/tauri.sh dev --no-watch -c "$overrides" >"$dir/dev.log" 2>&1 &
   local pgid=$!
@@ -364,8 +351,6 @@ META
   [[ -n "$pid" ]] || die "app binary never started within ${STARTUP_TIMEOUT}s (log: $dir/dev.log)"
 
   APP_PID="$pid"
-  # A live process is not a laid-out webview: wait for the window, then its web content. A missing
-  # Accessibility grant would otherwise look like a window that never appears.
   local ready="" tree_out
   for _ in $(seq 1 40); do
     tree_out="$(ax tree 2>&1 || true)"
@@ -432,11 +417,7 @@ cmd_click() {
 cmd_fill() {
   [[ $# -ge 2 ]] || die_usage "fill needs a field name and text, e.g. scripts/app-drive.sh fill \"Search\" \"hello\""
   attach
-  # AXPress focuses the field like a click. Writing AXValue directly is silently dropped by WebKit,
-  # and React would never see an onChange.
   OPT_ROLE="${OPT_ROLE:-AXTextField}" ax click "$1" >/dev/null
-  # Keystrokes are global: raise and type inside one System Events block or focus can move to
-  # another app.
   osascript -e "tell application \"System Events\"
 set frontmost of (first process whose unix id is $APP_PID) to true
 delay 0.5
@@ -513,8 +494,6 @@ cmd_shot() {
     die_usage "--out must end in .png, e.g. scripts/app-drive.sh shot --out /tmp/proof/settings.png"
   fi
   attach
-  # Capture by CGWindowID, not screen rectangle: works with another agent's window on top and
-  # needs no raising or moving.
   local window_id
   window_id="$(ax windowid)" || die "could not resolve the window id for session $SESSION_ID"
   if [[ -z "$out" ]]; then
@@ -581,7 +560,6 @@ cmd_stop() {
     ids=("$only")
   fi
 
-  # Refuse before touching anything so a corrupted session never leaves a half-stopped batch.
   local reason
   if [[ -z "$dry" ]]; then
     for id in "${ids[@]}"; do
@@ -702,7 +680,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --)
       if [[ "$COMMAND" == "rize" ]]; then
-        # Everything after the first -- is rize's, verbatim.
         shift
         HAVE_DASHDASH=1
         RIZE_ARGS=("$@")

@@ -8,10 +8,6 @@ export interface BreaksApi {
   now: number;
 }
 
-/**
- * Rust's break state from `break-state-changed`; countdowns derive from its
- * timestamps against `now`, so events fire only on structural changes.
- */
 export function useBreaks(): BreaksApi {
   const [state, setState] = useState<BreakState>(IDLE_BREAK_STATE);
   const [now, setNow] = useState(() => Date.now());

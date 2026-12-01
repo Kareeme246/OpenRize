@@ -66,7 +66,6 @@ function minuteOptions(
 const WORK_STEPS = Array.from({ length: 34 }, (_, index) => 15 + index * 5);
 const BREAK_STEPS = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60];
 
-/** Saved on blur, so typing doesn't rewrite settings.json per keystroke. */
 function TextSetting({
   label,
   value,

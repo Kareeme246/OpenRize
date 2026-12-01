@@ -1,7 +1,3 @@
-//! The arbiter: blends tier outputs (rule hit = 1.0, else kNN, personal, LLM and
-//! project-mention distributions weighted by label count) into one value and
-//! calibrated confidence per field, plus alternatives and signals.
-
 use std::collections::HashMap;
 
 use super::calibration::{self, Calibrator};
@@ -11,7 +7,6 @@ use crate::models::{Dominant, Signal};
 
 pub type Label = Option<String>;
 
-/// Pseudo-count of "unsure" mass added to the kNN vote: two perfect neighbors give 2/3.
 const KNN_PRIOR: f64 = 1.0;
 const MENTION_WEIGHT: f64 = 0.25;
 const MAX_ALTERNATIVES: usize = 8;
@@ -56,8 +51,6 @@ pub struct Decision {
 }
 
 impl Decision {
-    /// Keeps what a rule matched out of the "Why" line: a hit on a private window
-    /// would otherwise record that the window existed.
     pub fn hide_rule_details(&mut self) {
         for signal in &mut self.signals {
             if signal.kind == "rule" {

@@ -34,10 +34,7 @@ permissions:
 
 jobs:
   prepare:
-    # Releases are cut from main only. On any other ref this job is skipped, and with it every job
-    # below.
     if: github.ref == 'refs/heads/main'
-    # Pinned LTS image so runner-image migrations cannot silently change the environment.
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.version.outputs.tag }}
@@ -85,7 +82,6 @@ jobs:
 
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-  # The only job before publishing that holds a write token, and this is its only step.
   tag:
     needs: prepare
     runs-on: ubuntu-24.04
@@ -123,7 +119,6 @@ jobs:
               throw new Error(`Tag ${tag} points at another commit`);
             }
 
-  # Read-only, and no token is passed to git-cliff: cliff.toml uses git history alone.
   notes:
     needs: [prepare, tag]
     runs-on: ubuntu-24.04
@@ -140,8 +135,6 @@ jobs:
           TAG: ${{ needs.prepare.outputs.tag }}
         run: git fetch origin "refs/tags/$TAG:refs/tags/$TAG"
 
-      # Upstream release assets are mutable, so the archive must match the SHA-256 committed here.
-      # To upgrade, change the version and this digest together.
       - name: Download and verify git-cliff
         env:
           GIT_CLIFF_SHA256: 24f397c733add5390fdceee3a2088588ab0d5f944ce00d34cb7029b888cf2db4
@@ -167,16 +160,14 @@ jobs:
   macos:
     needs: notes
     if: inputs.macos_arm
-    # Xcode 26+ is required by the Swift ML sidecar. Only Apple Silicon.
     runs-on: macos-26
-    # See "Repository settings" in RELEASING.md.
     environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      # v6.1.0 (pnpm 12 support; v6.0.9 breaks pnpm 12 on Windows)
+      # v6.1.0
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
 
       # v7.0.0
@@ -185,19 +176,12 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      # Signed release artifacts must be built from locked sources, never from lower-trust caches.
-      # That includes the compiler: this installs the toolchain pinned in rust-toolchain.toml.
       - run: rustup toolchain install --no-self-update
 
       - run: pnpm install --frozen-lockfile
 
-      # Compile with no secrets: the frontend build, every crate's build script and proc macro, and
-      # build.rs all run here. `--locked` fails the build if Cargo.lock is out of date.
       - run: pnpm tauri build --no-bundle -- --locked
 
-      # The Tauri CLI signs and notarizes the app and ML sidecar, and packs and minisigns the
-      # updater's openrize.app.tar.gz (TAURI_SIGNING_PRIVATE_KEY). It compiles nothing, so the
-      # secrets exist only from here on. See RELEASING.md for the secrets.
       - name: Write App Store Connect API key
         env:
           APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
@@ -224,8 +208,6 @@ jobs:
           spctl --assess --type execute --verbose=2 "$app"
           xcrun stapler validate "$app"
 
-      # install.sh accepts the CLI from the updater tarball only under this exact requirement; check
-      # it first.
       - name: Verify the bundled CLI passes the installer's check
         run: |
           cli=src-tauri/target/release/bundle/macos/openrize.app/Contents/MacOS/rize
@@ -234,8 +216,6 @@ jobs:
           codesign --verify --strict --check-notarization --verbose=2 \
             -R="$requirement" "$cli"
 
-      # The website publisher (scripts/publish-r2) accepts the DMG only with this signature. The
-      # bundle step signs just the updater tarball, so sign the DMG here with the same key.
       - name: Sign the DMG with the updater key
         env:
           VERSION: ${{ inputs.version }}
@@ -274,7 +254,6 @@ jobs:
   windows:
     needs: notes
     if: inputs.windows
-    # Pinned image, like the other jobs. It is what windows-latest resolves to today.
     runs-on: windows-2025
     environment: release
     defaults:
@@ -292,25 +271,17 @@ jobs:
           package-manager-cache: false
       - run: rustup toolchain install --no-self-update
       - run: pnpm install --frozen-lockfile
-      # Compile with no secrets, then bundle with the key, as in the macOS job.
       - run: pnpm tauri build --no-bundle -- --locked
-      # NSIS remains unsigned; the separate minisign key authenticates updates.
       - run: pnpm tauri bundle --bundles nsis
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: >-
             ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      # Installs the unsigned installer as a user would; checks app and rize land in the install
-      # folder, rize is on PATH once (even after an update), uninstall removes PATH and login item.
-      # Each action is bounded so a hang fails in seconds.
       - name: Smoke test the Windows installer
         timeout-minutes: 6
         env:
           VERSION: ${{ inputs.version }}
         run: bash scripts/windows-installer-smoke.sh
-      # Tauri names the installer after the product (OpenRize); the release
-      # keeps the lowercase names its macOS assets, latest.json and the R2
-      # publisher already use. The signature covers the bytes, not the name.
       - name: Stage Windows installer
         env:
           VERSION: ${{ inputs.version }}
@@ -331,7 +302,6 @@ jobs:
       needs.notes.result == 'success' &&
       (needs.macos.result == 'success' || needs.macos.result == 'skipped') &&
       (needs.windows.result == 'success' || needs.windows.result == 'skipped')
-    # Pinned LTS image so runner-image migrations cannot silently change the environment.
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -344,7 +314,6 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: release-notes
-      # Every release carries a complete manifest for precisely its selected platforms.
       - name: Write updater manifest
         env:
           VERSION: ${{ inputs.version }}
@@ -389,8 +358,6 @@ jobs:
               --rawfile signature "release-assets/$2.sig" \
               '.version == $version and .platforms[$platform].url == $url and
                .platforms[$platform].signature == $signature' release-assets/latest.json
-            # Installed copies refuse an update whose signature does not name
-            # this version (requireSignedVersion), so fail here, not there.
             base64 --decode < "release-assets/$2.sig" |
               grep -q "^trusted comment: .*	version:$VERSION\$"
           }
@@ -429,8 +396,6 @@ jobs:
     needs: publish
     if: >-
       always() && !cancelled() && inputs.r2 && needs.publish.result == 'success'
-    # Reusable local calls resolve at the caller commit without a checkout.
-    # Keep ./ compatibility with actionlint until it supports $/ references.
     uses: ./.github/workflows/publish-r2.yml # zizmor: ignore[self-repository]
     with:
       version: ${{ inputs.version }}

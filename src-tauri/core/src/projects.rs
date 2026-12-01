@@ -1,6 +1,3 @@
-//! A project's `ai_hints` free text becomes one `origin = 'hint'` rule per hint, replaced on
-//! save, so most assignments resolve before the model is asked.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -14,7 +11,6 @@ use crate::err;
 use crate::models::{NewClient, NewProject};
 
 pub const ORIGIN_HINT: &str = "hint";
-/// Keywords shorter than this would match nearly every window title.
 const MIN_KEYWORD_CHARS: usize = 3;
 const DISCOVERY_MIN_MS: u64 = 30 * 60 * 1000;
 const DISCOVERY_LIMIT: usize = 5;
@@ -82,7 +78,6 @@ pub enum HintOwner<'a> {
     Category(&'a str),
 }
 
-/// `None` (a cleared field, or a deleted project) just removes the rules.
 pub fn sync_hint_rules(
     conn: &Connection,
     owner: HintOwner<'_>,
@@ -217,7 +212,6 @@ pub struct ProjectStats {
     pub month_ms: u64,
     pub billable_ms: u64,
     pub billable_month_ms: u64,
-    /// Approved, billable time not yet on an invoice: what is ready to bill.
     pub unbilled_ms: u64,
     pub unbilled_entries: u32,
     pub last_activity: Option<u64>,
@@ -277,7 +271,6 @@ pub struct ProjectRule {
     pub id: String,
     pub match_kind: String,
     pub pattern: String,
-    /// manual | suggested | hint | app
     pub origin: String,
 }
 
@@ -402,8 +395,6 @@ fn candidates(segment: &ActivitySegment) -> Vec<(String, String)> {
     for capture in TITLE_PATH.captures_iter(&segment.title) {
         let name = capture["name"].trim_end_matches(['.', '-', '_']);
         if !name.is_empty() {
-            // Written the way a hint is, so it can become one: `~/` for any
-            // home folder, the drive for a path outside it.
             let base = capture.name("drive").map_or("~", |drive| drive.as_str());
             let mid = capture
                 .name("mid")
@@ -415,9 +406,6 @@ fn candidates(segment: &ActivitySegment) -> Vec<(String, String)> {
         }
     }
 
-    // Editors title windows `file — folder` or `folder — file`; the piece
-    // with no file extension is the folder.
-    // Windows names the process (`Code.exe`) where macOS names the app.
     let app = segment.app.strip_suffix(".exe").unwrap_or(&segment.app);
     if EDITORS
         .iter()
@@ -476,7 +464,6 @@ struct Cluster {
     evidence: HashMap<String, u64>,
 }
 
-/// "Acme Web", "acme-web" and "acme_web" are one project.
 fn name_key(name: &str) -> String {
     name.chars()
         .filter(|c| c.is_alphanumeric())
@@ -520,8 +507,6 @@ pub fn discover(conn: &Connection, since_ms: u64) -> Result<Vec<ProjectSuggestio
 
     let mut clusters: HashMap<String, Cluster> = HashMap::new();
     for segment in segments_since(conn, since_ms)? {
-        // A suggestion shown as evidence ("seen in <repo>") would put a private
-        // window's page back on screen, and accepting it would store it as a rule.
         if segment.private {
             continue;
         }
@@ -570,7 +555,6 @@ pub fn discover(conn: &Connection, since_ms: u64) -> Result<Vec<ProjectSuggestio
     Ok(out)
 }
 
-/// Minimal RFC 4180: quoted fields, doubled quotes, CRLF or LF line ends.
 pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
     let mut rows = Vec::new();
     let mut row = Vec::new();
@@ -608,7 +592,6 @@ pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
     rows
 }
 
-/// `50h` / `50 hours` / `50` are hours; `$5,000` or `5000 USD` an amount.
 fn parse_budget(text: &str) -> Option<(&'static str, f64)> {
     let text = text.trim();
     if text.is_empty() {
@@ -641,7 +624,6 @@ fn parse_due(text: &str) -> Option<u64> {
 pub struct ImportSummary {
     pub created: u32,
     pub clients_created: u32,
-    /// "Row 3: OpenRize already exists", one line per row not imported.
     pub skipped: Vec<String>,
 }
 
@@ -828,7 +810,6 @@ mod tests {
                 Some(("url_prefix", "github.com/Kareeme246/OpenRize".to_string())),
                 Some(("domain", "figma.com".to_string())),
                 Some(("title_contains", "OpenRize".to_string())),
-                // Too short to match on; the case-insensitive repeat is gone.
                 None,
             ]
         );
@@ -869,7 +850,6 @@ mod tests {
             vec![("title_contains".to_string(), "OpenRize".to_string())]
         );
 
-        // Hint rules feed T0 only while the project is active.
         let active = crate::ai::store::load_rules(store.conn()).unwrap();
         assert!(active
             .iter()
@@ -909,7 +889,6 @@ mod tests {
         let ms: Vec<u64> = preview.hints.iter().map(|h| h.matched_ms).collect();
         assert_eq!(ms, vec![50 * MIN, 30 * MIN, 0]);
         assert_eq!(preview.hints[2].match_kind, None);
-        // The terminal segment matches both hints but counts once.
         assert_eq!(preview.total_ms, 50 * MIN);
     }
 
@@ -935,7 +914,6 @@ mod tests {
         );
         segment(conn, "Zed", "main.rs — pantry-tracker", None, 60 * MIN, 10);
         segment(conn, "WezTerm", "~/Code/scratch", None, 70 * MIN, 5);
-        // A forge page, not a repository.
         segment(
             conn,
             "Safari",
@@ -1012,7 +990,6 @@ mod tests {
             ),
             vec![pair("proj", "~/Code/proj")]
         );
-        // PowerShell abbreviates the profile folder; forward slashes and case vary.
         assert_eq!(
             names("pwsh.exe", r"~\Code\proj"),
             vec![pair("proj", "~/Code/proj")]

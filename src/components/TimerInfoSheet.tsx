@@ -93,8 +93,6 @@ function SegmentRow({
     setEnd(savedEnd);
   };
 
-  // Only a boundary that was touched is sent, so the seconds and milliseconds
-  // of the one left alone survive an edit of the other.
   const commit = (): void => {
     const startedAt = start === savedStart ? null : parseLocalDateTime(start);
     const endedAt = end === savedEnd ? null : parseLocalDateTime(end);
@@ -118,7 +116,6 @@ function SegmentRow({
     });
   };
 
-  // The form around the rows would submit (close) on Enter; commit instead.
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -253,7 +250,6 @@ export function TimerInfoSheet({
           onChange={(event) => setName(event.target.value)}
           onBlur={commitName}
           onKeyDown={(event) => {
-            // Renames instead of submitting (closing) the sheet.
             if (event.key !== "Enter") return;
             event.preventDefault();
             commitName();

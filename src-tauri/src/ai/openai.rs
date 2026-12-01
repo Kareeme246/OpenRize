@@ -1,7 +1,3 @@
-//! Any OpenAI-compatible chat server behind `Provider`. The request shape is deliberately the
-//! subset every such server accepts, so a later bring-your-own endpoint is one more `Endpoint`
-//! variant. The client is blocking because the AI worker is a plain thread.
-
 use std::time::{Duration, Instant};
 
 use openrize_core::ai::prompt::{self, LlmRequest, Sample};
@@ -13,13 +9,10 @@ use super::provider::{
 use super::runtime::{Connection, DeviceInfo, RuntimeCheck, RuntimeManager};
 use super::sidecar::TIMEOUT_CLASSIFY;
 
-/// The first request after a start also pays for the model load.
 const TIMEOUT_FIRST: Duration = Duration::from_secs(120);
 const MAX_TOKENS: u32 = 200;
-/// Enough of a 400's body to say what was wrong with the request, and no more of it in the status.
 const MAX_REJECTION_CHARS: usize = 200;
 
-/// Owning the runtime here means dropping the provider stops the server.
 pub enum Endpoint {
     Local(Box<RuntimeManager>),
     #[cfg(test)]
@@ -30,7 +23,6 @@ pub enum Endpoint {
 }
 
 impl Endpoint {
-    /// Starts the local server if it is not up.
     fn connect(&mut self) -> Result<Connection, String> {
         match self {
             Endpoint::Local(runtime) => runtime.ensure_running(),
@@ -63,15 +55,12 @@ impl Endpoint {
 pub struct LocalModel {
     pub identity: String,
     pub model: String,
-    /// Sends `chat_template_kwargs: {enable_thinking: false}`; Qwen needs it to skip thinking.
     pub disable_thinking: bool,
 }
 
-/// A 400 is the only failure that can change the request shape (the server rejecting `json_schema`).
 enum CallError {
     BadRequest(String),
     Failed(String),
-    /// Nothing answered: the server is down or stuck, so more samples would only wait again.
     Unreachable(String),
 }
 
@@ -94,15 +83,12 @@ pub struct OpenAiProvider {
     model: LocalModel,
     client: reqwest::blocking::Client,
     schema_supported: bool,
-    /// The server start that has answered a request. A new start pays for the model load again,
-    /// so its first request gets the long timeout.
     warm_generation: Option<u64>,
 }
 
 impl OpenAiProvider {
     pub fn new(endpoint: Endpoint, model: LocalModel) -> Result<Self, String> {
         crate::net::ensure_crypto_provider();
-        // Loopback only: no proxies, and never follow a redirect off the host.
         let client = reqwest::blocking::Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
@@ -142,7 +128,6 @@ impl OpenAiProvider {
             "stream": false,
             "temperature": temperature,
             "max_tokens": MAX_TOKENS,
-            // A prompt can carry a private window's title, so the server keeps none for reuse.
             "cache_prompt": false,
             "messages": [
                 { "role": "system", "content": built.system },
@@ -156,7 +141,6 @@ impl OpenAiProvider {
         body
     }
 
-    /// Empty text if the choice is absent; the validator rejects it like any unusable reply.
     fn complete(&mut self, body: &Value) -> Result<String, CallError> {
         let connection = self.endpoint.connect().map_err(CallError::Unreachable)?;
         let timeout = if self.warm_generation == Some(connection.generation) {
@@ -177,7 +161,6 @@ impl OpenAiProvider {
         let response = match sent {
             Ok(response) => response,
             Err(error) => {
-                // A server that stopped answering is replaced by the next request.
                 if let Some(runtime) = self.endpoint.runtime_mut() {
                     runtime.crashed();
                 }
@@ -246,7 +229,6 @@ impl OpenAiProvider {
         Err(format!("the local model's reply was unusable twice: {last}").into())
     }
 
-    /// Why the local model cannot answer right now, if it cannot.
     pub fn check(&mut self) -> RuntimeCheck {
         self.endpoint.check()
     }
@@ -269,8 +251,6 @@ impl Provider for OpenAiProvider {
     }
 
     fn capabilities(&mut self) -> Result<Capabilities, String> {
-        // No request: the runtime verified /health when it started, and a server that later stops
-        // answering is stopped by `complete`, which shows up here as a failed or stopped runtime.
         let llm = match self.check() {
             RuntimeCheck::ModelMissing => Availability::Unavailable("modelMissing".to_string()),
             RuntimeCheck::RuntimeMissing => Availability::Unavailable("runtimeMissing".to_string()),
@@ -310,7 +290,6 @@ impl Provider for OpenAiProvider {
                 }
             }
         }
-        // One bad sample of several costs a vote, not the whole answer.
         if collected.is_empty() {
             return Err(failure.unwrap_or_else(|| "no samples were asked for".to_string()));
         }
@@ -392,7 +371,6 @@ mod tests {
         )
     }
 
-    /// Extra requests get a 500.
     fn fake_server(replies: Vec<(u16, String)>) -> (String, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base_url = format!("http://{}", listener.local_addr().unwrap());
@@ -633,8 +611,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// `OPENRIZE_TEST_GGUF=<file.gguf> cargo test --lib -- --ignored real_llama_server`, after a
-    /// build staged `llama-server` in the target directory (`OPENRIZE_LLAMA_SERVER` overrides it).
     #[test]
     #[ignore = "starts a real llama-server"]
     fn real_llama_server_returns_a_vote_and_is_gone_after_drop() {
@@ -673,7 +649,6 @@ mod tests {
         );
     }
 
-    /// `target/<profile>/llama-server`, where the packaging step stages it.
     fn staged_server() -> std::path::PathBuf {
         let exe = std::env::current_exe().unwrap();
         let profile = exe.parent().and_then(|deps| deps.parent()).unwrap();
@@ -683,7 +658,6 @@ mod tests {
     fn process_alive(pid: u32) -> bool {
         #[cfg(target_os = "macos")]
         {
-            // Signal 0 only checks that the pid exists; a reaped child does not.
             unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
         }
         #[cfg(not(target_os = "macos"))]

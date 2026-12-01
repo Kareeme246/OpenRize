@@ -1,7 +1,3 @@
-//! Owner-only storage: the data and settings hold window titles, addresses and client details, so
-//! their folders are 0700 and their files 0600 instead of whatever the umask leaves. Nothing here
-//! changes anything on Windows, where the profile's ACL already keeps other accounts out.
-
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
@@ -9,8 +5,6 @@ use std::path::Path;
 #[cfg(unix)]
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 
-/// `fs::create_dir_all`, with every folder it makes private. A folder that already exists keeps
-/// its mode (`repair` is what tightens an older install).
 pub fn create_dir_all(dir: &Path) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true);
@@ -19,8 +13,6 @@ pub fn create_dir_all(dir: &Path) -> io::Result<()> {
     builder.create(dir)
 }
 
-/// Opens `path` for reading and writing, creating it private. A file that is already there is
-/// made private too: a create mode only applies to a new file.
 pub fn open(path: &Path, truncate: bool) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options
@@ -36,14 +28,10 @@ pub fn open(path: &Path, truncate: bool) -> io::Result<File> {
     Ok(file)
 }
 
-/// `fs::write`, into a private file.
 pub fn write(path: &Path, contents: &[u8]) -> io::Result<()> {
     open(path, true)?.write_all(contents)
 }
 
-/// Makes the database file private before SQLite opens it: SQLite gives the `-wal` and `-shm`
-/// files it creates the mode of the database, so the database has to be private first. An empty
-/// file is a new database to SQLite.
 pub fn prepare_database(db: &Path) -> io::Result<()> {
     open(db, false)?;
     #[cfg(unix)]
@@ -58,9 +46,6 @@ pub fn prepare_database(db: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Takes group and other access off `path` and everything in it, for installs whose files were
-/// made with the default umask. Only bits are removed, so it is safe to run at every launch and
-/// costs one `lstat` per file once done. Symlinks are not followed; failures are skipped.
 pub fn repair(path: &Path) {
     #[cfg(unix)]
     {
@@ -90,7 +75,6 @@ pub(crate) mod tests {
     use std::path::PathBuf;
     use std::sync::{Mutex, MutexGuard};
 
-    /// The umask belongs to the whole process, so tests that set it take turns.
     static UMASK: Mutex<()> = Mutex::new(());
 
     pub(crate) struct PermissiveUmask {
@@ -98,7 +82,6 @@ pub(crate) mod tests {
         _turn: MutexGuard<'static, ()>,
     }
 
-    /// A umask that would leave new files world-readable, restored when dropped.
     pub(crate) fn permissive_umask() -> PermissiveUmask {
         let turn = UMASK
             .lock()

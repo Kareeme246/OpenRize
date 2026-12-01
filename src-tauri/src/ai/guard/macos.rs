@@ -1,6 +1,3 @@
-//! A watchdog child instead of a Job Object: it sleeps in `kevent` until the app or the server
-//! exits, so it costs no wakeups.
-
 use std::process::{Child, Command, Stdio};
 
 use super::WATCHDOG_FLAG;
@@ -20,7 +17,6 @@ impl Drop for LifetimeGuard {
 pub fn prepare(_command: &mut Command) {}
 
 pub fn attach(child: &Child) -> Result<LifetimeGuard, String> {
-    // Best effort: a refused nice only means the server competes a little harder.
     unsafe {
         libc::setpriority(libc::PRIO_PROCESS, child.id() as libc::id_t, 10);
     }
@@ -37,13 +33,11 @@ pub fn attach(child: &Child) -> Result<LifetimeGuard, String> {
     Ok(LifetimeGuard { watchdog })
 }
 
-/// Exits when either process does; kills the child first if the app went first.
 pub fn run_watchdog(app: u32, child: u32) -> i32 {
     let queue = unsafe { libc::kqueue() };
     if queue < 0 {
         return 1;
     }
-    // A pid that is already gone fails to register (ESRCH), which counts as having exited.
     let watch = |pid: u32| {
         let change = libc::kevent {
             ident: pid as libc::uintptr_t,

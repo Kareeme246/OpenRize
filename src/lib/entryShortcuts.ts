@@ -1,10 +1,5 @@
 import { hasPrimaryModifier } from "./platform.ts";
 
-/**
- * The entry review panel's window-level keys. Merging has none: it joins a
- * neighbour on one side, which a bare key cannot say.
- */
-
 export type EntryShortcut = "accept" | "reject" | "split" | "close";
 
 export interface ShortcutKey {

@@ -82,8 +82,6 @@ export function DayView({
     entry.status === "building"
       ? Math.min(Math.max(entry.startedAt, now), dayEnd)
       : entry.endedAt;
-  // While recording, the now line rides the live bottom edge (middle of the
-  // hairline gap under the block) instead of floating a few pixels off it.
   const nowTop = recording
     ? (() => {
         const { top, height } = place(
@@ -110,8 +108,6 @@ export function DayView({
     return () => observer.disconnect();
   }, []);
 
-  // Open at 9 AM to 5 PM, or centred on now when today's now line falls
-  // outside those hours; zoom changes only scale, not the 5 AM day bounds.
   const nowHours = useRef<number | null>(null);
   nowHours.current = showNow ? nowOffset : null;
   useLayoutEffect(() => {

@@ -49,7 +49,6 @@ export function Invoices({ route, navigate, replace }: InvoicesProps) {
 
   let body = null;
   if (editing) {
-    // One editor instance from "new" through its first save and finalize.
     body = (
       <InvoiceEditor
         key="editor"

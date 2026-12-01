@@ -100,9 +100,7 @@ function readColumns(): Columns {
 function writeColumns(columns: Columns): void {
   try {
     window.localStorage.setItem(COLUMNS_KEY, JSON.stringify(columns));
-  } catch {
-    // Storage can be unavailable; the choice just won't be remembered.
-  }
+  } catch {}
 }
 
 interface Group {
@@ -237,7 +235,6 @@ export function MyTimesheet({ route, navigate, replace }: MyTimesheetProps) {
   );
   const [confirmDelete, setConfirmDelete] = useState<TimeEntry[] | null>(null);
 
-  // Responses for a range the user already left are dropped.
   const shownStart = useRef(startMs);
   shownStart.current = startMs;
 
@@ -894,8 +891,6 @@ function BulkBar({
   const unapprovable = entries.filter(
     (entry) => entry.status === "approved" && !entry.invoiceId,
   );
-  // Approved entries are frozen, so a bulk change that includes one would be
-  // refused whole: offer it only once they are unapproved.
   const lockedCount = entries.filter(isLocked).length;
   const lockedHint =
     lockedCount > 0

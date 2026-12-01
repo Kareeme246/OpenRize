@@ -13,12 +13,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-/**
- * Hover tooltip replacing the native `title` bubble. Escape is swallowed while
- * one is open. Rendered in a top-layer portal (inside the open dialog, if any)
- * so clipping and modal inertness never hide it.
- */
-
 export type TooltipPlacement = "top" | "bottom" | "left" | "right";
 
 const SHOW_DELAY_MS = 450;
@@ -127,8 +121,6 @@ interface TriggerProps {
 interface TooltipProps {
   content: ReactNode;
   placement?: TooltipPlacement;
-  /** Wraps the trigger in a `<span>` with these classes: for a disabled
-   * control (no pointer events) or a child that cannot take event props. */
   wrapperClassName?: string;
   children: ReactElement<TriggerProps>;
 }
@@ -185,7 +177,6 @@ export function Tooltip({
     const anchor = anchorRef.current;
     const bubble = bubbleRef.current;
     if (!anchor || !bubble) return;
-    // The popover top layer is only available on current WebKit.
     if (
       typeof bubble.showPopover === "function" &&
       !bubble.matches(":popover-open")
@@ -228,8 +219,6 @@ export function Tooltip({
   if (!hasContent) return children;
 
   const wrapped = wrapperClassName !== undefined;
-  // In wrapper mode the child keeps its own handlers; only a cloned child needs
-  // ours chained after them.
   const own: TriggerProps = wrapped ? {} : children.props;
   const handlers = {
     onPointerEnter: (event: PointerEvent<Element>) => {
@@ -247,8 +236,6 @@ export function Tooltip({
     },
     onFocus: (event: FocusEvent<Element>) => {
       own.onFocus?.(event);
-      // Keyboard focus only (clicking a button also focuses it), and a cloned
-      // trigger ignores focus bubbling up from a control nested inside it.
       if (!wrapped && event.target !== event.currentTarget) return;
       if (
         event.target instanceof Element &&

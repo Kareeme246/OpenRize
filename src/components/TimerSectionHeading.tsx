@@ -106,7 +106,6 @@ export function TimerSectionHeading({
           {
             text: "Delete section",
             danger: true,
-            // Nothing to lose in an empty section, so nothing to confirm.
             onSelect: () => (count === 0 ? onDelete() : setConfirming(true)),
           },
         ]}

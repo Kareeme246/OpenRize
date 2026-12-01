@@ -2,10 +2,6 @@ import { useEffect, useRef } from "react";
 import { useRelaunch } from "../hooks/useRelaunch";
 import { TRAY_PLACE } from "../lib/platform";
 
-/**
- * macOS only gives the process Accessibility on its next launch, so there is no close or
- * "later". `open` is false while the first-run screen asks itself.
- */
 export function RelaunchModal({ open }: { open: boolean }) {
   if (!open) return null;
   return <Screen />;
@@ -27,10 +23,7 @@ function Screen() {
       ref={ref}
       aria-labelledby="relaunch-title"
       aria-describedby="relaunch-body"
-      // Escape is a cancel request; refusing it is the whole point.
       onCancel={(event) => event.preventDefault()}
-      // Some engines close a modal whose cancel keeps being refused. This one
-      // stays until the app restarts, so a close that was not ours is undone.
       onClose={(event) => {
         if (!event.currentTarget.open) event.currentTarget.showModal();
       }}

@@ -1,8 +1,6 @@
 import Foundation
 import NaturalLanguage
 
-/// T1 input: NLEmbedding's English sentence embedding (512 dimensions). Rust
-/// stores one vector per entry and runs kNN over them.
 struct Embedding {
     private var model: NLEmbedding?
     private var loaded = false

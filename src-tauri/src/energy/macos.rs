@@ -1,5 +1,3 @@
-//! `proc_pid_rusage` CPU and energy counters, and IOKit power sources.
-
 use super::*;
 
 pub const HAS_ENERGY_COUNTER: bool = true;
@@ -77,7 +75,6 @@ pub fn read_proc_rusage(pid: i32) -> Option<ProcessRusage> {
     })
 }
 
-/// Includes mmap'd model weights.
 #[cfg(test)]
 pub fn resident_bytes(pid: i32) -> Option<u64> {
     read_rusage_v4(pid).map(|info| info.ri_resident_size)

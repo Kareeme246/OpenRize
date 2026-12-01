@@ -1,13 +1,8 @@
-//! Tray glyph colour and mouse behaviour on Windows.
-
 use tauri::image::Image;
 use tauri::tray::MouseButtonState;
 
 pub const MENU_BUTTON_STATE: MouseButtonState = MouseButtonState::Up;
 
-/// Windows draws tray icons as they are, so the black template is painted
-/// white on a dark taskbar. The theme is read on every icon change, and again
-/// when the app's theme changes (see `tray::restyle`).
 pub fn tint(template: Image<'static>) -> Image<'static> {
     if taskbar_is_light() {
         return template;
@@ -19,8 +14,6 @@ pub fn tint(template: Image<'static>) -> Image<'static> {
     Image::new_owned(rgba, template.width(), template.height())
 }
 
-/// The taskbar follows the "default Windows mode", which is dark unless the
-/// user picked light.
 fn taskbar_is_light() -> bool {
     windows_registry::CURRENT_USER
         .open(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")

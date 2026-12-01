@@ -11,10 +11,6 @@ export interface InvoicePreview {
   problem: string | null;
 }
 
-/**
- * Renders the draft through Rust after a quiet period; stale results are
- * discarded and the last good PDF stays up. A rejected draft sets `problem`.
- */
 export function useInvoicePreview(
   draft: InvoiceDraftInput | null,
   delayMs = PREVIEW_DEBOUNCE_MS,

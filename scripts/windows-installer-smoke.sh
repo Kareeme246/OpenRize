@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Installs the NSIS installer as a user would; checks app and rize land in the install folder, rize
-# is on PATH once, and uninstall cleans up. Every program is bounded so a hang names the culprit.
-# Arguments go in a generated PowerShell file: Git Bash mangles POSIX-looking ones (`/S`).
 set -euo pipefail
 
 VERSION="${VERSION:?VERSION (the version being built) must be set}"
@@ -30,8 +27,6 @@ MSYS_NT* | MINGW*) ;;
 *) fail "this smoke test installs a Windows installer; run it on Windows" ;;
 esac
 
-# Leaves stdout in RESPONSE_OUT, status in RESPONSE_STATUS. On timeout prints the process tree,
-# kills it, returns 124.
 run_bounded() {
   local exe=$1 args=${2-} label=$3 limit=${4-$RUN_LIMIT}
   local script="$TMP_POSIX/run$RUNS.ps1"
@@ -139,7 +134,6 @@ step "registering the login item stand-in"
 MSYS_NO_PATHCONV=1 reg add "$run_key" /v OpenRize /t REG_SZ \
   /d "\"$dir_win\openrize.exe\" --background" /f >/dev/null
 
-# _?= keeps the uninstaller in place so that this call waits for it.
 run_bounded "$dir_win\\uninstall.exe" "/S _?=$dir_win" "silent uninstall" \
   "$INSTALL_LIMIT" || fail "silent uninstall exited with $RESPONSE_STATUS"
 [[ ! -e "$dir/openrize.exe" && ! -e "$dir/rize.exe" ]] ||

@@ -1,6 +1,4 @@
-# Having any file here is what makes Tauri check app commands against the capabilities at all. A
-# command is then rejected in every window whose permission does not list it; the test in
-# `src/lib.rs` fails when these lists and `generate_handler!` drift apart.
+# See docs/adr/0040-tauri-permissions.md
 
 [[permission]]
 identifier = "main-window"

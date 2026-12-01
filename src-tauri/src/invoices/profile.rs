@@ -1,7 +1,3 @@
-//! The issuer: the identity every invoice is sent "From". One local profile;
-//! its logo is validated and normalized on import so a stored or embedded image
-//! is always something the PDF renderer can decode.
-
 use chrono::Datelike;
 use image::{imageops::FilterType, ImageFormat, ImageReader};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -11,10 +7,8 @@ use std::io::Cursor;
 use super::err;
 
 const MAX_LOGO_UPLOAD_BYTES: usize = 5 * 1024 * 1024;
-/// Decoded-pixel guard against decompression bombs (a tiny file, a huge canvas).
 const MAX_LOGO_SOURCE_PIXELS: u64 = 40_000_000;
-/// Stored logos fit this box: 4x the paper's 180 x 56 pt slot, so they stay
-/// sharp when zoomed or printed without bloating every archived PDF.
+// See docs/adr/0050-invoices.md
 const LOGO_BOX: (u32, u32) = (720, 224);
 const MAX_NAME: usize = 120;
 const MAX_ADDRESS: usize = 500;
@@ -154,8 +148,6 @@ pub fn update(
     get(conn)
 }
 
-/// Moves the counter for `year`. It may only move forward past every number
-/// already issued that year, so a number is never reused.
 fn set_next_number(conn: &Connection, year: i32, next: i64) -> Result<(), String> {
     if !(1..=99_999).contains(&next) {
         return Err("The next invoice number must be between 1 and 99999".into());
@@ -242,7 +234,6 @@ pub fn normalize_logo(bytes: &[u8]) -> Result<Vec<u8>, String> {
     } else {
         image
     };
-    // Always 8 bits per channel: 16-bit sources would bloat every archived PDF.
     let image = if image.color().has_alpha() {
         image::DynamicImage::ImageRgba8(image.to_rgba8())
     } else {

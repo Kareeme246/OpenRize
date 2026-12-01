@@ -12,9 +12,7 @@ export interface AccountView extends Account {
 export interface AccountsState {
   current: string | null;
   accounts: AccountView[];
-  /** The account this launch could not open because its data is gone. */
   missing: Account | null;
-  /** True once, on the first read after existing data moved into an account. */
   justAdopted: boolean;
   readOnly: boolean;
 }
@@ -122,10 +120,6 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
 }
 
-/**
- * localStorage key for the Time Entries saved views; per account since they
- * hold its ids. No account keeps the pre-accounts key.
- */
 export function entriesViewsKey(accountId: string | null): string {
   return accountId === null
     ? "openrize.entries.views"

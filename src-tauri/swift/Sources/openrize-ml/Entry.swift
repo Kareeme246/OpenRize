@@ -1,7 +1,5 @@
 import Foundation
 
-/// Protocol version, bumped whenever a request or reply shape changes so Rust
-/// can refuse a stale sidecar instead of misreading it.
 let protocolVersion = "1"
 
 @main
@@ -12,16 +10,11 @@ struct OpenRizeML {
             return
         }
 
-        // Replies own the real stdout. Frameworks (Create ML prints training
-        // progress) write to fd 1 too, so fd 1 is pointed at stderr and the
-        // protocol keeps a private duplicate of the original stdout.
         let protocolFd = dup(STDOUT_FILENO)
         dup2(STDERR_FILENO, STDOUT_FILENO)
         let output = FileHandle(fileDescriptor: protocolFd, closeOnDealloc: true)
 
         var engine = Engine()
-        // One request at a time: the Rust worker never pipelines, and the
-        // Foundation Model serves one generation per process anyway.
         while let line = readLine(strippingNewline: true) {
             if line.isEmpty { continue }
             let reply = await engine.handle(line: Data(line.utf8))

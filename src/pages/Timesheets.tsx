@@ -89,7 +89,6 @@ export function Timesheets({
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  // Responses for a range the user already left are dropped.
   const shown = useRef(`${start}-${end}`);
   shown.current = `${start}-${end}`;
   const refresh = useCallback(async (): Promise<void> => {
@@ -127,8 +126,6 @@ export function Timesheets({
     [loaded, filters, clientOf],
   );
   const sheet = useMemo(
-    // Week stays one flat list until the user narrows by client, project,
-    // or category; Day always groups project rows under their client.
     () =>
       buildSheet(
         entries,

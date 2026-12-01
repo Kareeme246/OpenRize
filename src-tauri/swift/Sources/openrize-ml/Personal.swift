@@ -3,9 +3,6 @@ import CreateML
 import Foundation
 import NaturalLanguage
 
-/// T1 personal classifier: a Create ML `MLTextClassifier` trained on the user's own approved
-/// entries. Training takes milliseconds for hundreds of rows, so it runs inline; Rust decides when
-/// to retrain and whether to replace the old model.
 struct PersonalModels {
     private var cache: [String: NLModel] = [:]
 
@@ -43,8 +40,6 @@ struct PersonalModels {
         let fileManager = FileManager.default
         try fileManager.createDirectory(
             at: outDir.deletingLastPathComponent(), withIntermediateDirectories: true)
-        // Write the uncompiled model to a private scratch directory: Create ML
-        // treats an existing directory as "no file name given".
         let scratch = fileManager.temporaryDirectory
             .appendingPathComponent("openrize-ml-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: scratch, withIntermediateDirectories: true)

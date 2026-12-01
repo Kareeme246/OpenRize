@@ -8,9 +8,6 @@ import type {
   InvoiceSummary,
 } from "./types";
 
-/* Money is integer USD cents, quantities integer hundredths; Rust prices
-   every line (src-tauri/src/invoices/money.rs). */
-
 const USD = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -42,7 +39,6 @@ export function rateInput(cents: number): string {
 
 const DECIMAL = /^(\d{1,9})(?:\.(\d{0,2}))?$/;
 
-/** `"1.5"` to 150; null for blanks, zero, negatives and 3+ decimals. */
 export function parseQuantity(text: string): number | null {
   const match = DECIMAL.exec(text.trim());
   if (!match) return null;
@@ -51,7 +47,6 @@ export function parseQuantity(text: string): number | null {
   return hundredths > 0 && hundredths <= 1_000_000_000 ? hundredths : null;
 }
 
-/** `"$1,200.50"` to 120050; null for blanks, negatives and 3+ decimals. */
 export function parseRateCents(text: string): number | null {
   const match = DECIMAL.exec(text.trim().replace(/^\$/, "").replace(/,/g, ""));
   if (!match) return null;
@@ -130,7 +125,6 @@ export function sameFrom(a: FromFields, b: FromFields): boolean {
 }
 
 export interface DraftLine {
-  /** Stable React key; never sent. */
   key: string;
   kind: InvoiceLineKind;
   entryId?: string;
@@ -210,7 +204,6 @@ export function toLineInput(line: DraftLine): InvoiceLineInput {
   };
 }
 
-/** The form as a draft for Rust, or null while any line is unfinished (the preview keeps the last good document). */
 export function toDraftInput(form: DraftForm): InvoiceDraftInput | null {
   if (form.lines.some((line) => Object.keys(lineProblems(line)).length > 0)) {
     return null;

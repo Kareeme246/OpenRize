@@ -1,4 +1,3 @@
-//! Splitting, merging and undoing entries while capture keeps running, end to end.
 use super::*;
 
 const MIN: u64 = 60_000;
@@ -172,7 +171,6 @@ fn approving_the_live_entry_closes_it_and_recording_carries_on() {
     assert_eq!(list[1].3, "building");
     assert_covered(&store, 10 * MIN, 80 * MIN);
 
-    // Undo reopens it, and the session it spawned folds back in.
     assert_eq!(store.undo(80 * MIN).unwrap(), Some("Accept"));
     work(&mut store, 80 * MIN + TICK, 82 * MIN, Some(2 * MIN));
     let list = entries(&store);
@@ -375,7 +373,6 @@ fn a_bulk_edit_is_one_undo_step() {
 fn an_undo_that_would_overwrite_a_later_change_is_refused_and_kept() {
     let (mut store, id) = classified_session();
     store.split_time_entry(&id, 25 * MIN, 50 * MIN).unwrap();
-    // Changed outside the undo history (another client, say).
     store
         .conn
         .execute(

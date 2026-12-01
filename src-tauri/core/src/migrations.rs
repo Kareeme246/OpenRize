@@ -394,8 +394,6 @@ pub fn run_migrations(conn: &mut Connection) -> Result<()> {
             }
         }
 
-        // Segments are a start and an end from v12; a database that has
-        // already moved on has nothing left to carry over from `accumulated_ms`.
         if table_has_column(&tx, "timer_segments", "duration_ms")? {
             tx.execute(
                 "INSERT INTO timer_segments (timer_id, duration_ms, recorded_at)
@@ -420,12 +418,8 @@ pub fn run_migrations(conn: &mut Connection) -> Result<()> {
         tx.commit()?;
     }
 
-    // A timer may belong to a named group; a group is just the timers that
-    // share the name, so there is no groups table.
     if current_version < 13 {
         let tx = conn.transaction()?;
-        // A database that already has v15's `tag` keeps it: that column is
-        // this one renamed.
         if !table_has_column(&tx, "timers", "group_name")?
             && !table_has_column(&tx, "timers", "tag")?
         {
@@ -435,8 +429,6 @@ pub fn run_migrations(conn: &mut Connection) -> Result<()> {
         tx.commit()?;
     }
 
-    // Marks a segment captured in a private window so its detail can be erased once its entry is
-    // classified (`activity::redact`) and so it stays out of the title search index.
     if current_version < 14 {
         let tx = conn.transaction()?;
         if !table_has_column(&tx, "segments", "private")? {
@@ -449,9 +441,6 @@ pub fn run_migrations(conn: &mut Connection) -> Result<()> {
         tx.commit()?;
     }
 
-    // v15: a group becomes a tag (a pure column rename, the same name on each timer), and timers
-    // can sit under a section, a subheading with its own order. Section timers keep the one global
-    // `ordinal`, so each section reads in that order.
     if current_version < 15 {
         let tx = conn.transaction()?;
         match (
@@ -461,8 +450,6 @@ pub fn run_migrations(conn: &mut Connection) -> Result<()> {
             (true, false) => {
                 tx.execute_batch("ALTER TABLE timers RENAME COLUMN group_name TO tag;")?
             }
-            // Both, as a database restored mid-upgrade could have: keep every
-            // name in `tag`.
             (true, true) => tx.execute_batch(
                 "UPDATE timers SET tag = COALESCE(tag, group_name);
                  ALTER TABLE timers DROP COLUMN group_name;",
@@ -485,10 +472,7 @@ pub fn run_migrations(conn: &mut Connection) -> Result<()> {
         tx.commit()?;
     }
 
-    // v16: no stored address keeps its query or fragment, and the title index drops a title's
-    // trigrams when the title goes instead of keeping them until a later merge.
     if current_version < 16 {
-        // So the rewritten rows and merged index pages are zeroed, whichever store got here first.
         conn.execute_batch("PRAGMA secure_delete=ON;")?;
         let tx = conn.transaction()?;
         tx.execute_batch(STRIP_URLS_V16)?;
@@ -505,10 +489,6 @@ fn table_has_column(conn: &Connection, table: &str, column: &str) -> Result<bool
     Ok(cols.any(|col| col.as_deref() == Ok(column)))
 }
 
-/// Cuts every stored address at its first `?` or `#` (the two statements together cut at
-/// whichever comes first), as capture now does (`WindowSample::for_storage`). FTS5's
-/// `secure-delete` makes a delete remove the entry from the index instead of adding a marker
-/// beside it, and `optimize` merges away the markers and dead entries already there.
 const STRIP_URLS_V16: &str = "
 UPDATE segments SET url = substr(url, 1, instr(url, '?') - 1) WHERE instr(url, '?') > 0;
 UPDATE segments SET url = substr(url, 1, instr(url, '#') - 1) WHERE instr(url, '#') > 0;
@@ -516,9 +496,6 @@ INSERT INTO segments_fts (segments_fts, rank) VALUES ('secure-delete', 1);
 INSERT INTO segments_fts (segments_fts) VALUES ('optimize');
 ";
 
-/// Private segments stay out of `segments_fts`: the index keeps trigrams of every title until
-/// merged, so erasing a title from `segments` would not erase it there. Segments are indexed only
-/// while not private; the partial index is what the redaction sweep walks.
 const PRIVATE_SEGMENTS_V14: &str = "
 CREATE INDEX IF NOT EXISTS idx_segments_private_detail ON segments (ended_at)
   WHERE private = 1 AND (url IS NOT NULL OR domain IS NOT NULL OR title <> 'Private window');
@@ -537,9 +514,6 @@ CREATE TRIGGER segments_fts_update AFTER UPDATE OF title, private ON segments BE
 END;
 ";
 
-/// A timer segment becomes a start and an end instead of a length: the end is `recorded_at`, the
-/// start a `duration_ms` before it (clamped to 0 for seeded data near the epoch), so `ended_at -
-/// started_at` is the old `duration_ms` exactly and every timer's total is unchanged.
 const TIMER_SEGMENTS_V12: &str = "
 CREATE TABLE timer_segments_v12 (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -556,9 +530,6 @@ DROP TABLE timer_segments;
 ALTER TABLE timer_segments_v12 RENAME TO timer_segments;
 ";
 
-/// Agent jobs: one agent turn on one project via an agent bridge (`agents/mod.rs`), with
-/// `agent_transitions` and `agent_focus` pane time. Counted agent time becomes `time_entries` rows
-/// with `source = 'agent'` and `agent_job_id`. Only a project's working directory is stored.
 const AGENTS_V9: &str = "
 CREATE TABLE agent_jobs (
   id             TEXT PRIMARY KEY,
@@ -606,9 +577,6 @@ ALTER TABLE time_entries ADD COLUMN agent_job_id TEXT;
 CREATE INDEX idx_time_entries_agent_job ON time_entries (agent_job_id);
 ";
 
-/// Removes the agent job tables and agent time (`source = 'agent'`), deleted outright since the
-/// entry builder counts soft-deleted rows as covering their span. Draft invoice lines that billed
-/// it become `manual` lines with the same amounts; issued invoices are untouched.
 const REMOVE_AGENTS_V10: &str = "
 UPDATE invoice_lines
 SET kind = 'manual', entry_id = NULL, started_at = NULL, ended_at = NULL
@@ -634,8 +602,6 @@ DROP TABLE agent_jobs;
 DROP TABLE agent_focus;
 ";
 
-/// Timer persistence: `timers`, their completed stretches (`timer_segments`) and snapshots
-/// (`timer_saved_states`). Purely additive.
 const TIMERS_V11: &str = "
 CREATE TABLE IF NOT EXISTS timers (
   id             TEXT PRIMARY KEY,
@@ -684,9 +650,6 @@ ALTER TABLE clients ADD COLUMN archived_at INTEGER;
 ALTER TABLE clients ADD COLUMN notes TEXT;
 ";
 
-/// Real invoice documents. Rebuilds `invoices` and `invoice_lines` (CHECK and primary key cannot be
-/// altered in place), adds issuer profile and number sequences. USD drafts become editable (Net
-/// 30); the rest is marked `legacy` (deleted by v6); `sent` maps to `open`; rates become cents.
 const INVOICE_DOCUMENTS_V5: &str = "
 ALTER TABLE invoices RENAME TO invoices_v4;
 
@@ -798,9 +761,6 @@ CREATE INDEX idx_invoice_lines_invoice ON invoice_lines(invoice_id, position);
 CREATE INDEX idx_invoices_status ON invoices(status);
 ";
 
-/// Drops the `legacy` concept and gives every invoice its own From block. Legacy rows and lines are
-/// deleted, releasing the time they reserved so no `invoice_id` dangles. From columns backfill from
-/// each finalized invoice's issuer snapshot; drafts start from current Invoice settings.
 const INVOICE_FROM_V6: &str = "
 UPDATE time_entries SET invoice_id = NULL
 WHERE invoice_id IN (SELECT id FROM invoices WHERE legacy = 1);
@@ -876,9 +836,6 @@ mod tests {
         assert_eq!(version, SCHEMA_VERSION);
     }
 
-    /// A structural fingerprint of tables, columns, indexes and triggers. Columns are unordered
-    /// because `ALTER TABLE ADD COLUMN` appends them, which `sqlite_master.sql` would report as a
-    /// difference.
     fn schema_snapshot(conn: &Connection) -> Vec<String> {
         let mut lines = Vec::new();
 
@@ -1020,8 +977,6 @@ mod tests {
             .query_row("PRAGMA user_version;", [], |r| r.get(0))
             .unwrap();
         assert_eq!(v, 7);
-        // The shipped pre-invoice schema is equivalent to legacy v7, but its
-        // user_version was reset to 1. Reproduce an upgrade of that install.
         legacy.execute_batch("PRAGMA user_version = 1;").unwrap();
         run_migrations(&mut legacy).unwrap();
         assert_eq!(schema_snapshot(&fresh), schema_snapshot(&legacy));
@@ -1655,8 +1610,6 @@ mod tests {
         assert_eq!(totals, 15_000);
     }
 
-    /// A database as v10 shipped it in 0.9.19: timers without an ordinal column. Upgrade must
-    /// assign ordinals stably, keep every row's values and match a fresh schema snapshot.
     #[test]
     fn a_v10_database_with_0_9_19_timers_upgrades_to_v11() {
         let mut conn = Connection::open_in_memory().unwrap();
@@ -1818,8 +1771,6 @@ mod tests {
         assert_eq!(hits(&conn, "%invoices%"), 0);
     }
 
-    /// The old v1-v7 ladder exists only here so the schema-equivalence test
-    /// compares introspected results rather than relying on visual inspection.
     mod legacy_v1_through_v7 {
         use rusqlite::{Connection, Result};
 
@@ -2217,7 +2168,6 @@ mod private_segments_tests {
 mod strip_urls_tests {
     use super::*;
 
-    /// Version 15 with rows as it stored them: addresses whole, private or not.
     fn v15_database() -> Connection {
         let mut conn = Connection::open_in_memory().unwrap();
         run_migrations(&mut conn).unwrap();
@@ -2237,7 +2187,6 @@ mod strip_urls_tests {
         conn
     }
 
-    /// id, title, url, domain, private.
     type Stored = (i64, String, Option<String>, Option<String>, i64);
 
     fn segments(conn: &Connection) -> Vec<Stored> {
@@ -2327,7 +2276,6 @@ mod strip_urls_tests {
         assert_eq!(segments(&conn), expected);
         assert_eq!(secure_delete(&conn), 1);
 
-        // Normal titles stay searchable, private ones stay out, and the index is whole.
         let indexed = |word: &str| -> i64 {
             conn.query_row(
                 "SELECT COUNT(*) FROM segments_fts WHERE segments_fts MATCH ?1",
@@ -2344,7 +2292,6 @@ mod strip_urls_tests {
         )
         .unwrap();
 
-        // Running again, as every launch does, changes nothing.
         let changes = conn.total_changes();
         run_migrations(&mut conn).unwrap();
         assert_eq!(conn.total_changes(), changes);

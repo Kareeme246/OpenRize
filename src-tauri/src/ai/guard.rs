@@ -1,7 +1,3 @@
-//! Keeps `llama-server` below normal priority and from outliving the app, even after a crash:
-//! Windows uses a kill-on-close Job Object; macOS has none, so the app re-executes itself as a
-//! `--llama-watchdog` that waits on both pids' exit events and kills the server if the app goes.
-
 use std::process::{Child, Command};
 
 pub const WATCHDOG_FLAG: &str = "--llama-watchdog";
@@ -11,21 +7,16 @@ pub const WATCHDOG_FLAG: &str = "--llama-watchdog";
 #[cfg_attr(not(any(target_os = "macos", windows)), path = "guard/unsupported.rs")]
 mod platform;
 
-/// Dropping it releases the tie (Windows: the child dies with the handle; macOS: the watchdog
-/// is reaped). Hold it as long as the child.
 pub use platform::LifetimeGuard;
 
-/// Before spawn: creation flags for priority and no console window.
 pub fn prepare(command: &mut Command) {
     platform::prepare(command);
 }
 
-/// After spawn. The caller kills the child if this fails: an unguarded server could outlive the app.
 pub fn attach(child: &Child) -> Result<LifetimeGuard, String> {
     platform::attach(child)
 }
 
-/// `[program, --llama-watchdog, <app pid>, <child pid>]` is the watchdog's whole command line.
 fn watchdog_request(args: impl IntoIterator<Item = String>) -> Option<(u32, u32)> {
     let mut args = args.into_iter().skip(1);
     if args.next()? != WATCHDOG_FLAG {

@@ -9,8 +9,6 @@ pub const FIELD_CATEGORY: &str = "category";
 pub const FIELD_PROJECT: &str = "project";
 
 pub const PREFILL_THRESHOLD: f64 = 0.60;
-/// Until this many outcomes exist there is no calibration curve and confidence
-/// is capped at `COLD_START_CAP`, so only rule hits auto-approve.
 pub const COLD_START_OUTCOMES: u32 = 50;
 pub const COLD_START_CAP: f64 = 0.90;
 

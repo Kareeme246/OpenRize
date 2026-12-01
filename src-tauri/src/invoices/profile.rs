@@ -8,6 +8,7 @@ use super::err;
 
 const MAX_LOGO_UPLOAD_BYTES: usize = 5 * 1024 * 1024;
 const MAX_LOGO_SOURCE_PIXELS: u64 = 40_000_000;
+// See docs/adr/0050-invoices.md
 const LOGO_BOX: (u32, u32) = (720, 224);
 const MAX_NAME: usize = 120;
 const MAX_ADDRESS: usize = 500;

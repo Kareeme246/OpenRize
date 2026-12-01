@@ -15,6 +15,7 @@ fn main_app_service() -> Option<Retained<AnyObject>> {
     unsafe { msg_send![class, mainAppService] }
 }
 
+// See docs/adr/0052-login-item.md
 fn from_status(status: isize) -> LoginItemState {
     match status {
         1 => LoginItemState::Enabled,

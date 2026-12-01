@@ -611,6 +611,7 @@ function parseKeySpec(spec) {
     description.text = description.key;
   }
   if (!description) die(`unknown key "${rest}" in "${spec}"`);
+  // See docs/adr/0007-drive-tooling.md
   const text = modifiers & 7 ? undefined : description.text;
   return { ...description, text, modifiers };
 }

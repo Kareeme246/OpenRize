@@ -16,6 +16,7 @@ The sampler needs, every second, the frontmost app, its window title, and for br
 - Each script has its own `with timeout of 1 second`, and `run_script` kills `osascript` after `SCRIPT_DEADLINE` (1.5 s) in case it does not end first.
 - `run_script` starts `/usr/bin/osascript` by absolute path with `env_clear()`, so neither `PATH` nor an `OSA*`/`DYLD_*` variable chooses what runs with the app's Automation grants.
 - `AppNapAssertion::begin` uses `NSActivityOptions::UserInitiatedAllowingIdleSystemSleep`: it keeps the sampler off App Nap without a `PreventUserIdleSystemSleep` assertion, so the Mac still idle-sleeps.
+- `keeps_display_awake` counts both `PreventUserIdleDisplaySleep` and `NoDisplaySleepAssertion` (`DISPLAY_TYPES`): IOPMLib.h deprecates the second as an alias of the first, but Firefox-based browsers such as Zen still take it while playing video.
 
 ## Consequences
 
@@ -32,3 +33,4 @@ The sampler needs, every second, the frontmost app, its window title, and for br
 - `src-tauri/src/capture/macos.rs` - `run_script`
 - `src-tauri/src/capture/macos.rs` - `AppNapAssertion::begin`
 - `src-tauri/src/capture/title.rs` - `TitleSource`
+- `src-tauri/src/capture/macos.rs` - `keeps_display_awake` (`DISPLAY_TYPES`)

@@ -14,6 +14,8 @@ The energy monitor samples the app's own power use every `SAMPLE_INTERVAL` (15 s
 - `spawn_sampler` returns without starting the `energy-sampler` thread when `HAS_ENERGY_COUNTER` is false, so no CPU-time-only samples are written.
 - The UI gate is `HAS_ENERGY_MONITOR` in `src/lib/platform.ts`: `true` on macOS, `false` on Windows, which hides the energy section of Settings (`src/pages/Settings.tsx`).
 - On Windows, `read_proc_rusage` still returns kernel plus user CPU time with `billed_energy_nj` left at 0.
+- `read_battery_info` on Windows reads `GetSystemPowerStatus`: `BatteryFlag` bit 128 means there is no battery, `ACLineStatus` is 0 offline, 1 online and 255 unknown, and a `BatteryLifePercent` above 100 (255) means unknown. Only a present battery with `ACLineStatus` 0 counts as on battery, and its percent is reported only when known.
+- When the energy counter reports zero for a sample, `run_sampler_loop` estimates the energy from active CPU time at about 3 W per core-second (`cpu_seconds * 3.0`).
 
 ## Consequences
 
@@ -24,3 +26,5 @@ The energy monitor samples the app's own power use every `SAMPLE_INTERVAL` (15 s
 
 - `src-tauri/src/energy.rs` - `HAS_ENERGY_COUNTER`
 - `src-tauri/src/energy/windows.rs` - `HAS_ENERGY_COUNTER`
+- `src-tauri/src/energy/windows.rs` - `read_battery_info`
+- `src-tauri/src/energy.rs` - `run_sampler_loop` (CPU-time estimate)

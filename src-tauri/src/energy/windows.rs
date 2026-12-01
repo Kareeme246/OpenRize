@@ -61,6 +61,7 @@ pub fn read_battery_info() -> BatteryInfo {
     if unsafe { GetSystemPowerStatus(&mut status) }.is_err() {
         return BatteryInfo::default();
     }
+    // See docs/adr/0049-energy-monitor.md
     let has_battery = status.BatteryFlag & 128 == 0;
     BatteryInfo {
         on_battery: has_battery && status.ACLineStatus == 0,

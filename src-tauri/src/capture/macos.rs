@@ -237,6 +237,7 @@ fn keeps_display_awake(pid: libc::pid_t) -> bool {
     use core_foundation::dictionary::CFDictionary;
     use core_foundation::number::CFNumber;
 
+    // See docs/adr/0045-capture-macos.md
     const DISPLAY_TYPES: [&str; 2] = ["PreventUserIdleDisplaySleep", "NoDisplaySleepAssertion"];
     const LEVEL_OFF: i64 = 0;
 

@@ -702,6 +702,7 @@ mod presence_tests {
         assert_eq!(locked_after(WTS_SESSION_LOCK), Some(true));
         assert_eq!(locked_after(WTS_SESSION_UNLOCK), Some(false));
         assert_eq!(locked_after(WTS_SESSION_LOGON), Some(false));
+        // See docs/adr/0046-capture-windows.md
         assert_eq!(locked_after(2), None);
     }
 }

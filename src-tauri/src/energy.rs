@@ -158,6 +158,7 @@ fn run_sampler_loop(app: AppHandle, conn: Connection, running: Arc<AtomicBool>) 
         let cpu_seconds = delta_cpu_ns as f64 / 1_000_000_000.0;
 
         if delta_energy_nj == 0 {
+            // See docs/adr/0049-energy-monitor.md
             let estimated_joules = cpu_seconds * 3.0;
             delta_energy_nj = (estimated_joules * 1_000_000_000.0) as u64;
         }

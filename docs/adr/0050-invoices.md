@@ -16,6 +16,8 @@ Invoices are legal documents: once sent, the number, the issuer details and the 
 - `hours_hundredths` turns a tracked duration into billable hundredths of an hour, rounded to nearest (36 s granularity), with a floor of one hundredth so no entry bills zero.
 - `invoices/pdf.rs` is the only renderer: one US Letter document per invoice via `printpdf` with embedded Noto Sans (OFL, `src-tauri/assets/fonts/OFL.txt`). Coordinates are points from the top-left. There is no kerning or complex-script shaping, so CJK text shows as missing glyphs.
 - `profile::set_next_number` may only move a year's counter forward past every number already issued that year, so a number is never reused.
+- `place_logo` draws the logo at `dpi = 72.0 * w / width`: at 72 dpi one pixel is one point, so this dpi makes a `w`-pixel-wide image `width` points wide.
+- Uploaded logos are scaled to fit `LOGO_BOX` (720 x 224 px), four times the paper's 180 x 56 pt logo slot, so they stay sharp when zoomed or printed without making every archived PDF large.
 
 ## Consequences
 
@@ -32,3 +34,5 @@ Invoices are legal documents: once sent, the number, the issuer details and the 
 - `src-tauri/src/invoices/money.rs` - `hours_hundredths`
 - `src-tauri/src/invoices/pdf.rs` - module docs
 - `src-tauri/src/invoices/profile.rs` - `set_next_number`
+- `src-tauri/src/invoices/pdf.rs` - `place_logo`
+- `src-tauri/src/invoices/profile.rs` - `LOGO_BOX`

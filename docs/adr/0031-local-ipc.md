@@ -18,6 +18,8 @@ The `rize` CLI talks to the running app through a local endpoint (`src-tauri/cor
 - The app answers at most `MAX_CONNECTIONS` (8) requests at once; `rize` sends one per run, so more is a flood and the rest wait to be accepted.
 - On Windows, who the client is can only be asked after it has sent something, so `respond` checks `client_allowed` after reading the request. `client_allowed` impersonates the pipe client and compares its user at any elevation, because impersonation yields a token this process can always query.
 - In `exchange`, a failed write is not final: a server that refuses the connection answers and hangs up, so `rize` still reads the waiting answer.
+- `Address::new` on Unix refuses a socket path of 104 bytes or more: `sockaddr_un` holds 104 bytes on macOS (108 on Linux), so a longer path could not be bound.
+- `token_user` on Windows reads `TOKEN_USER` into a `Vec<u64>`, not a byte buffer, so the buffer is aligned for the structure's pointer field.
 
 ## Consequences
 
@@ -41,3 +43,5 @@ The `rize` CLI talks to the running app through a local endpoint (`src-tauri/cor
 - `src-tauri/core/src/ipc/windows.rs` - module docs
 - `src-tauri/core/src/ipc/windows.rs` - `Service::accept`
 - `src-tauri/core/src/ipc/windows.rs` - `client_allowed`
+- `src-tauri/core/src/ipc/unix.rs` - `Address::new`
+- `src-tauri/core/src/ipc/windows.rs` - `token_user`

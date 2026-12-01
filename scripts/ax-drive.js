@@ -202,6 +202,7 @@ function commandWindowId() {
   );
   var info = ObjC.deepUnwrap(ObjC.castRefToObject(raw));
   for (var i = 0; i < info.length; i++) {
+    // See docs/adr/0007-drive-tooling.md
     if (info[i].kCGWindowOwnerPID === pid && info[i].kCGWindowLayer === 0) {
       emit(String(info[i].kCGWindowNumber));
       return 0;

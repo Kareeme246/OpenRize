@@ -29,6 +29,8 @@ Changes are verified by running the real app: `scripts/app-drive.sh` (macOS), `s
 - `scripts/ax-drive.js` writes results to stdout and exits with a status through a bound `exit`, because JXA's `console.log` writes to stderr and there is no built-in `$.exit`; `app-drive.sh` relies on both.
 - The `rize` passthrough sets `RIZE_APP` to a path that does not exist, so `rize app start` can never launch a second app.
 - The website screenshot uses a 1492 x 937 pt window, composed at 2x with its shadow onto a 1604 x 1050 canvas at (56, 38) (`WIN_W`, `WIN_H`, `CANVAS_W`, `CANVAS_H`, `MARGIN_X`, `MARGIN_Y`), the framing the site has always used.
+- `parseKeySpec` sends no `text` while Alt, Ctrl or Meta is held (CDP modifier bits 1, 2 and 4, hence `modifiers & 7`), because a shortcut types no character; Shift (8) still types.
+- `commandWindowId` picks the process's on-screen window at layer 0 (`kCGWindowLayer === 0`), the layer of normal windows; the tray icon and window shadows sit on other layers.
 
 ## Consequences
 
@@ -69,3 +71,5 @@ Changes are verified by running the real app: `scripts/app-drive.sh` (macOS), `s
 - `scripts/dev-screenshot.sh` - `scripts/tauri.sh dev` launch (`DEV_PGID`)
 - `scripts/dev-screenshot.sh` - `HAS_WINDOW` loop
 - `scripts/dev-screenshot.sh` - `WINDOW_ID` lookup
+- `scripts/app-drive-windows.mjs` - `parseKeySpec`
+- `scripts/ax-drive.js` - `commandWindowId` (layer 0)

@@ -45,6 +45,7 @@ impl Address {
             .ok_or("no home directory for the app's socket")?
             .join("cli");
         let socket = directory.join(format!("v2-{:016x}.sock", super::key(data_dir)));
+        // See docs/adr/0031-local-ipc.md
         if socket.as_os_str().as_encoded_bytes().len() >= 104 {
             return Err(format!(
                 "the socket path {} is too long for a Unix socket",

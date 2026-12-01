@@ -120,6 +120,7 @@ fn same_sid(peer: Option<Vec<u64>>, own: Option<Vec<u64>>) -> bool {
 unsafe fn token_user(token: HANDLE) -> Option<Vec<u64>> {
     let mut needed = 0;
     let _ = GetTokenInformation(token, TokenUser, None, 0, &mut needed);
+    // See docs/adr/0031-local-ipc.md
     let mut buffer = vec![0_u64; (needed as usize).div_ceil(8)];
     let filled = GetTokenInformation(
         token,

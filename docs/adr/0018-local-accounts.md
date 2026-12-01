@@ -18,6 +18,7 @@ People want to keep separate sets of tracked time (for example per job) on one m
 - `rename_when_free` retries `fs::rename` for about two seconds (`RENAME_ATTEMPTS` x `RENAME_PAUSE`) only when Windows reports the file in use; other platforms never retry. A failure leaves everything in place.
 - `read_file` drops registry entries whose id fails `is_valid_id` (32 lowercase hex characters).
 - A registry written by a newer release (`Registry::newer`) is shown as it is and never rewritten: `Registry::save` refuses, and the app's `editable` check blocks changes.
+- The test of `rename_retrying` (`a_file_another_program_holds_is_waited_for_and_then_reported`) holds the file open with `share_mode(1)`, which is `FILE_SHARE_READ` alone. Without `FILE_SHARE_DELETE` in the share mode, Windows refuses to rename the file with `ERROR_SHARING_VIOLATION` (32): the in-use case the retry exists for.
 
 ## Consequences
 
@@ -35,3 +36,4 @@ People want to keep separate sets of tracked time (for example per job) on one m
 - `src-tauri/core/src/accounts.rs` - `rename_when_free`
 - `src-tauri/src/accounts.rs` - module docs
 - `src-tauri/src/accounts.rs` - `restart_when_due`
+- `src-tauri/core/src/accounts.rs` - `a_file_another_program_holds_is_waited_for_and_then_reported` (`share_mode(1)`)

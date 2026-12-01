@@ -21,6 +21,8 @@ Windows gives no single, stable answer to "which app is in front, what page is i
 - `session_is_inactive` polls for a switched-out or disconnected session, and reads `SessionFlags` for the locked state only as a fallback while no lock notifications arrive (`SESSION_EVENTS_LIVE`).
 - `idle_between` treats a difference longer than uptime, or above `WRAPPED_IDLE_FLOOR` (a near-full wrap of the 32-bit tick count, about 49.7 days), as no idle time, so input stamped just after the clock was read does not fake an Idle break.
 - `keeps_display_awake`: a fullscreen foreground app counts on its own. Otherwise the system-wide display request, which any background app can hold, must be backed by an audio session in the foreground app or its descendants.
+- `package_app_id` takes the text up to `length - 1`, because the length `GetApplicationUserModelId` returns counts the terminating NUL.
+- `locked_after` maps only lock, unlock and logon notifications. Any other code, such as `WTS_CONSOLE_DISCONNECT` (2), gives `None` and is left to the session-state poll (`session_is_inactive`).
 
 ## Consequences
 
@@ -43,3 +45,5 @@ Windows gives no single, stable answer to "which app is in front, what page is i
 - `src-tauri/src/capture/windows/identity.rs` - module docs
 - `src-tauri/src/capture/windows/identity.rs` - `web_app_id`
 - `src-tauri/src/capture/windows/identity.rs` - `command_line`
+- `src-tauri/src/capture/windows/identity.rs` - `package_app_id`
+- `src-tauri/src/capture/windows.rs` - `lock_notifications_set_and_clear_the_lock`

@@ -509,6 +509,7 @@ fn package_app_id(pid: u32) -> Option<String> {
         if status != ERROR_SUCCESS {
             return None;
         }
+        // See docs/adr/0046-capture-windows.md
         let text = String::from_utf16_lossy(&buffer[..length.saturating_sub(1) as usize]);
         (!text.is_empty()).then_some(text)
     }

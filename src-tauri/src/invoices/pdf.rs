@@ -487,6 +487,7 @@ fn place_logo(page: &mut Page, id: &XObjectId, px: (usize, usize)) -> f32 {
         transform: XObjectTransform {
             translate_x: Some(Pt(LEFT)),
             translate_y: Some(Pt(PAGE_HEIGHT - 54.0 - height)),
+            // See docs/adr/0050-invoices.md
             dpi: Some(72.0 * w / width),
             ..XObjectTransform::default()
         },

@@ -15,6 +15,7 @@ Launch at login is registered with the operating system, and the user can switch
 - Windows (`login_item/windows.rs`) uses a per-user `Run` value named `OpenRize`. Task Manager's switch records an override in `StartupApproved\Run`; an odd first byte there means switched off, and `state()` then reports `Disabled`. Enabling removes that override.
 - `set` only calls the OS when the requested state differs from what the OS reports, then returns the state read back from the OS.
 - The Settings row (`LaunchAtLoginRow` in `src/pages/Settings.tsx`) re-reads the state on every window focus.
+- `from_status` maps `SMAppServiceStatus` 1 (enabled) to `Enabled` and 2 (requires approval) to `RequiresApproval`. Everything else, including 0 (not registered) and 3 (not found, never registered), reads as `Disabled`.
 
 ## Consequences
 
@@ -25,3 +26,4 @@ Launch at login is registered with the operating system, and the user can switch
 
 - `src-tauri/src/login_item.rs` - module docs
 - `src/pages/Settings.tsx` - `LaunchAtLoginRow`
+- `src-tauri/src/login_item/macos.rs` - `from_status`

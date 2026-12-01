@@ -963,6 +963,7 @@ mod tests {
             let hold = || {
                 fs::OpenOptions::new()
                     .read(true)
+                    // See docs/adr/0018-local-accounts.md
                     .share_mode(1)
                     .open(&from)
                     .unwrap()

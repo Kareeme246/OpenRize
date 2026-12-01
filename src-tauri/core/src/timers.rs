@@ -154,6 +154,7 @@ impl TimerStore {
             .unwrap_or(0);
         self.conn
             .execute(
+                // See docs/adr/0032-schema-migrations.md
                 "INSERT INTO timers (id, label, accumulated_ms, started_at, created_at, ordinal)
                  VALUES (?1, ?2, 0, NULL, ?3, ?4)",
                 params![id, label, now as i64, next_ordinal],

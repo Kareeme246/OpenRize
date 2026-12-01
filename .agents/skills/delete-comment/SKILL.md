@@ -46,6 +46,11 @@ Delete it. Examples removed from this repository:
   in a test whose name already says it.
 - `/* Bundler mode */` section labels in `tsconfig.json`.
 
+A comment whose only job is to say what a literal means is not a tautology, because the code does
+not say it: `// FILE_SHARE_READ only` beside `.share_mode(1)`, a bit in `BatteryFlag & 128`, a
+retired SQL column written as `0`. Give the literal a name, or record its meaning in an ADR and
+leave a pointer beside it.
+
 If deleting it would make the code hard to follow, the fix is in the code: a better name, a
 named constant (`const ERROR_SHARING_VIOLATION: i32 = 32` instead of `// ...` beside `32`), a
 smaller function, a test that states the behaviour. Do that in its own change when it alters
@@ -95,7 +100,8 @@ decision and extend it; write a new one only for a new decision. Examples moved 
   `docs/adr/0006-windows-installer.md`.
 
 Where the code truly needs a pointer (two files that must change together, a line another tool
-reads), leave exactly one line, in the file's comment syntax: `// See docs/adr/0006-windows-installer.md`.
+reads, a literal the code cannot name yet), leave exactly one line, in the file's comment syntax:
+`// See docs/adr/0006-windows-installer.md`.
 
 ## ADR shape
 

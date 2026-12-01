@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Single entry point for lint/format/typecheck/clippy; run it, not ad hoc biome/cargo. --fix applies
-# safe auto-fixes.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -31,6 +29,16 @@ pnpm exec tsc -p scripts/lint-skills
 echo "==> skills (lint)"
 node scripts/lint-skills/cli.ts
 
+echo "==> tsc (comments lint)"
+pnpm exec tsc -p scripts/lint-comments
+
+echo "==> comments (lint)"
+if $FIX; then
+  node scripts/lint-comments/cli.ts update
+else
+  node scripts/lint-comments/cli.ts
+fi
+
 echo "==> cargo fmt (backend)"
 if $FIX; then
   cargo fmt --manifest-path src-tauri/Cargo.toml --all
@@ -42,7 +50,6 @@ echo "==> cargo clippy (backend)"
 if $FIX; then
   cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets --fix --allow-dirty --allow-staged -- -D warnings
 else
-  # --locked: a Cargo.lock that is out of step with a Cargo.toml fails here, not at release time.
   cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets --locked -- -D warnings
 fi
 

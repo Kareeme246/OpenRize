@@ -103,7 +103,7 @@ scripts/app-drive.sh rize -- --yes categories rm "Research"
 - The description field's name changes with the typed name: "What counts as this category?" while empty, then "What counts as NAME?". Read it from `tree` after typing the name.
 - The "Apps & sites" box only exists after clicking "+ Add apps & sites rules" (or when the category already has hints).
 - The "Built-in prompt" block with its "Clear" button is shown only when the category has an AI prompt and the on-device model is available (see [ai.md](ai.md)).
-- Colour swatches are radios named "Colour #hex"; take the hex from `tree`.
+- Colour swatches are radios named "Colour #hex"; the set comes from the shared `swatches` setting (`rize settings get swatches`), so take the hex from `tree`.
 - Deleting a used category is not possible from this page; it archives. Undo of a delete is available with the keyboard undo (see [undo.md](undo.md)).
 - Reordering is not exposed by `rize` yet (listed as Planned in COMMANDS.md).
 

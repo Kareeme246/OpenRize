@@ -1,4 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { DEFAULT_SWATCHES } from "./palette";
 import { EXPECTS_ON_DEVICE_ML, SYNCS_WINDOW_THEME } from "./platform";
 
 export type Theme = "system" | "light" | "dark";
@@ -207,6 +208,7 @@ export interface Settings {
   breaks: BreakSettings;
   stopwatchReminder: StopwatchReminder;
   notificationPlacement: NotificationPlacement;
+  swatches: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -228,6 +230,7 @@ export const DEFAULT_SETTINGS: Settings = {
   breaks: DEFAULT_BREAK_SETTINGS,
   stopwatchReminder: { enabled: true, afterMinutes: 180 },
   notificationPlacement: "bottomRight",
+  swatches: [...DEFAULT_SWATCHES],
 };
 
 export function dailyTargetMs(settings: Settings): number {

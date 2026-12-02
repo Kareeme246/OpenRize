@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import { FIELD, TEXTAREA_FIELD } from "../../components/Page";
 import { Picker } from "../../components/Picker";
 import { Field, Sheet } from "../../components/Sheet";
+import { SwatchPicker } from "../../components/SwatchPicker";
+import { useSettings } from "../../hooks/useSettings";
 import { useToast } from "../../hooks/useToast";
 import * as api from "../../lib/api";
 import { describeError } from "../../lib/api";
 import { addDays, localDateString, parseLocalDate } from "../../lib/dates";
 import { formatDuration } from "../../lib/format";
+import { sameSwatch } from "../../lib/swatches";
 import type { Client, HintPreview, Project } from "../../lib/types";
-import { PROJECT_COLORS } from "./budget";
 
 const PREVIEW_DAYS = 30;
 
@@ -42,17 +44,16 @@ export function ProjectSheet({
   onSaved,
 }: ProjectSheetProps) {
   const showToast = useToast();
+  const { settings } = useSettings();
   const [name, setName] = useState(project?.name ?? draft?.name ?? "");
   const [color, setColor] = useState(
     () =>
       project?.color ??
-      PROJECT_COLORS.find(
-        (swatch) =>
-          !usedColors.some(
-            (used) => used.toLowerCase() === swatch.toLowerCase(),
-          ),
+      settings.swatches.find(
+        (swatch) => !usedColors.some((used) => sameSwatch(used, swatch)),
       ) ??
-      PROJECT_COLORS[0],
+      settings.swatches[0] ??
+      "",
   );
   const [clientId, setClientId] = useState(project?.clientId ?? "");
   const [newClient, setNewClient] = useState<string | null>(null);
@@ -158,45 +159,20 @@ export function ProjectSheet({
       error={error}
       width="lg"
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-        <Field label="Name" htmlFor="project-name">
-          <input
-            id="project-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            // biome-ignore lint/a11y/noAutofocus: the sheet opens to type a name; otherwise the close button takes focus.
-            autoFocus
-            placeholder="e.g. OpenRize"
-            className={FIELD}
-            required
-          />
-        </Field>
-        <Field label="Colour">
-          <div className="flex h-8 items-center gap-1">
-            {PROJECT_COLORS.map((swatch) => (
-              <label
-                key={swatch}
-                className={`size-5 cursor-pointer rounded-full transition-transform has-focus-visible:ring-2 has-focus-visible:ring-accent ${
-                  color === swatch
-                    ? "scale-110 ring-2 ring-fg-strong ring-offset-2 ring-offset-panel"
-                    : "hover:scale-110"
-                }`}
-                style={{ backgroundColor: swatch }}
-              >
-                <input
-                  type="radio"
-                  name="project-colour"
-                  value={swatch}
-                  checked={color === swatch}
-                  onChange={() => setColor(swatch)}
-                  aria-label={`Colour ${swatch}`}
-                  className="sr-only"
-                />
-              </label>
-            ))}
-          </div>
-        </Field>
-      </div>
+      <Field label="Name" htmlFor="project-name">
+        <input
+          id="project-name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          // biome-ignore lint/a11y/noAutofocus: the sheet opens to type a name; otherwise the close button takes focus.
+          autoFocus
+          placeholder="e.g. OpenRize"
+          className={FIELD}
+          required
+        />
+      </Field>
+
+      <SwatchPicker name="project-colour" value={color} onChange={setColor} />
 
       <Field label="Client" htmlFor="project-client">
         {newClient === null ? (

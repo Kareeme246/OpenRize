@@ -1,10 +1,7 @@
 import { formatMoney } from "../../lib/format";
-import { PALETTE } from "../../lib/palette";
 import type { Client, Project, ProjectStats } from "../../lib/types";
 
 const HOUR_MS = 3_600_000;
-
-export const PROJECT_COLORS = PALETTE;
 
 export interface BudgetUsage {
   label: string;

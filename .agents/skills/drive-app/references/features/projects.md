@@ -113,7 +113,7 @@ Cheapest first; each needs the stated evidence for a PASS.
 - Dynamic labels: project rows are one button whose name is the whole row text (name, client, relative times). Click with the project name as a substring and run `tree` first; if two rows match, add `-i N`. Tabs are named with their count (for example "Active 1"); the substring `click "Active"` works.
 - "Client" is a combobox name on the page filter and again inside the New project sheet. If a click reports it is ambiguous, pass `-i 0` or `-i 1` after `tree`. The sheet's field named "Name" is a text field; the "AI hints" box is a text area, so `fill` needs `-r AXTextArea`.
 - Picker options (the "Time range" list, the sheet's Client, Budget and Per pickers) are `role=option` buttons. Whether the macOS accessibility tree exposes them as clickable is unverified here; if `click` of an option name fails, focus the combobox with `click`, then use `key down` and `key return`.
-- Colour swatches are radios named "Colour #hex"; the hex values come from `src/lib/palette.ts`, so read them from `tree`.
+- Colour swatches are radios named "Colour #hex"; the set comes from the shared `swatches` setting (`rize settings get swatches`), so read them from `tree`.
 - The Delete button on the detail view and the confirm button of the dialog are both named "Delete"; with the dialog open use `-i` after `tree`, or `key escape` to cancel.
 - Entries trimmed or merged by other features change totals; read totals from `rize` when exact numbers matter.
 - Discovery strips need recent activity with repeated titles; a fresh session has none, so Create and Dismiss are not exercised by seeding alone.

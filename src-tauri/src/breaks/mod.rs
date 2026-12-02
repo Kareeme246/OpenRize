@@ -180,10 +180,13 @@ pub fn pause_for_switch(app: &AppHandle) -> Option<engine::SwitchedBreak> {
     let now = now_epoch_ms();
     let mut engine = runtime.engine.lock().ok()?;
     let (effects, ended) = engine.end_for_switch(now);
-    apply(app, &mut engine, effects, now);
+    let timers_changed = apply(app, &mut engine, effects, now);
     let settings = app.state::<AppState>().settings_snapshot().breaks;
     let view = engine.view(now, &settings, local_time(now));
     drop(engine);
+    if timers_changed {
+        crate::commands::refresh_tray_from_store(app);
+    }
     publish(app, &runtime, &view);
     ended
 }
@@ -232,7 +235,7 @@ fn run(
     let runtime = app.try_state::<BreakRuntime>()?;
     let mut engine = runtime.engine.lock().ok()?;
     let effects = act(&mut engine);
-    apply(app, &mut engine, effects, now);
+    let timers_changed = apply(app, &mut engine, effects, now);
     let state = app.state::<AppState>();
     let preferences = state.settings_snapshot();
     let timers = state.store.lock().ok()?.snapshot().ok()?;
@@ -262,6 +265,9 @@ fn run(
     }
     let view = engine.view(now, settings, local_time(now));
     drop(engine);
+    if timers_changed {
+        crate::commands::refresh_tray_from_store(app);
+    }
     publish(app, &runtime, &view);
     Some(view)
 }
@@ -279,14 +285,15 @@ fn publish(app: &AppHandle, runtime: &BreakRuntime, view: &BreakState) {
     let _ = app.emit(EVENT_BREAK_STATE, view);
 }
 
-fn apply(app: &AppHandle, engine: &mut Engine, effects: Vec<Effect>, now: u64) {
+fn apply(app: &AppHandle, engine: &mut Engine, effects: Vec<Effect>, now: u64) -> bool {
+    let mut timers_changed = false;
     for effect in effects {
         match effect {
             Effect::Begin {
                 record,
                 label,
                 pause_timers,
-            } => begin(app, engine, record, &label, pause_timers, now),
+            } => timers_changed |= begin(app, engine, record, &label, pause_timers, now),
             Effect::Finish {
                 id,
                 ended_at,
@@ -300,7 +307,7 @@ fn apply(app: &AppHandle, engine: &mut Engine, effects: Vec<Effect>, now: u64) {
                 }
                 with_store(app, |conn| store::set_ended(conn, &id, ended_at, now));
                 for timer in resume_timers {
-                    let _ = crate::commands::start_timer(app.clone(), timer);
+                    timers_changed |= crate::commands::resume_timer_in_store(app, &timer).is_ok();
                 }
             }
             Effect::Sleep { id, ended_at } => {
@@ -316,6 +323,7 @@ fn apply(app: &AppHandle, engine: &mut Engine, effects: Vec<Effect>, now: u64) {
             Effect::Chime => chime(),
         }
     }
+    timers_changed
 }
 
 fn wake(app: &AppHandle, engine: &mut Engine, id: &str, label: &str, now: u64) {
@@ -346,24 +354,36 @@ fn begin(
     label: &str,
     pause_timers: bool,
     now: u64,
-) {
+) -> bool {
     if let Err(error) =
         crate::commands::start_session(app.clone(), "break".to_string(), Some(label.to_string()))
     {
         eprintln!("could not start the break: {error}");
         engine.abort_begin();
-        return;
+        return false;
     }
     let segment_id = live_segment_id(app, now);
     record.segment_id = segment_id;
     engine.attach_segment(segment_id);
     with_store(app, |conn| store::insert(conn, &record, now));
-    if pause_timers {
-        engine.attach_paused_timers(pause_running_timers(app));
+    if !pause_timers {
+        return false;
     }
+    let paused = pause_running_timers_in_store(app);
+    let changed = !paused.is_empty();
+    engine.attach_paused_timers(paused);
+    changed
 }
 
 pub(crate) fn pause_running_timers(app: &AppHandle) -> Vec<(String, String)> {
+    let paused = pause_running_timers_in_store(app);
+    if !paused.is_empty() {
+        crate::commands::refresh_tray_from_store(app);
+    }
+    paused
+}
+
+fn pause_running_timers_in_store(app: &AppHandle) -> Vec<(String, String)> {
     let running: Vec<(String, String)> = app
         .state::<AppState>()
         .store
@@ -377,7 +397,7 @@ pub(crate) fn pause_running_timers(app: &AppHandle) -> Vec<(String, String)> {
         .collect();
     let mut paused = Vec::new();
     for (id, label) in running {
-        if crate::commands::pause_timer_by_id(app, &id).is_ok() {
+        if crate::commands::pause_timer_in_store(app, &id).is_ok() {
             paused.push((id, label));
         }
     }

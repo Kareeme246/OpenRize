@@ -23,15 +23,16 @@ struct Placement {
 
 pub fn sync(app: &AppHandle, visible: bool) {
     let existing = app.get_webview_window(LABEL);
+    let already_visible = visible
+        && existing
+            .as_ref()
+            .is_some_and(|window| window.is_visible().unwrap_or(false));
     let show_when_sized = remember(app, |placement| {
         placement.wanted = visible;
         if !visible {
             placement.show_when_sized = false;
             return false;
         }
-        let already_visible = existing
-            .as_ref()
-            .is_some_and(|window| window.is_visible().unwrap_or(false));
         if !already_visible {
             placement.show_when_sized = true;
         }

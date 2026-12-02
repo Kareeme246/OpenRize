@@ -12,6 +12,7 @@ Break reminders depend on time, settings, what the sampler sees, sleep and wake,
 
 - `breaks/engine.rs` is the break state machine: a pure function of time, settings and what the sampler sees, with no I/O. `step` and the commands return `Effect`s, and `breaks/mod.rs` drives it and carries them out.
 - Lock order is the engine first, then the activity or timer stores.
+- The engine lock is never held across a main-thread round trip (tray setters, window calls): the main thread may be waiting on the engine in a break command. Break effects change timers in the store only (`pause_timer_in_store`, `resume_timer_in_store`), and `run` and `pause_for_switch` refresh the tray after dropping the engine lock.
 - A taken break is a `break` activity segment (`activity::KIND_BREAK`). The only new record is the decision (taken, skipped, missed, idle-credited) in `breaks/store.rs`.
 - The work clock is `streak_ms`; it resets after a qualifying rest.
 - Input during a break never ends it (`step_break`). The break ends with End break, at its planned end, or when its segment vanishes (then it is cut short).
@@ -24,7 +25,7 @@ Break reminders depend on time, settings, what the sampler sees, sleep and wake,
 
 ## Consequences
 
-- New break behaviour goes into the engine as state and `Effect`s; I/O stays in `mod.rs`. Taking a store lock before the engine lock risks deadlock.
+- New break behaviour goes into the engine as state and `Effect`s; I/O stays in `mod.rs`. Taking a store lock before the engine lock risks deadlock, and so does touching the tray or a window while holding the engine lock.
 - Ending a break on input would end breaks the user is still taking.
 - Removing the suspended guard in `step`, or the suspend handling in `power_event`, lets a late tick finish or credit a break wrongly.
 - Keying stopwatch reminders on accumulated time would fire again for the same run.
@@ -39,5 +40,6 @@ Break reminders depend on time, settings, what the sampler sees, sleep and wake,
 - `src-tauri/src/breaks/engine.rs` - `Engine::power_event` (segment gone at suspend)
 - `src-tauri/src/breaks/engine.rs` - `Engine::end_for_switch`
 - `src-tauri/src/breaks/mod.rs` - module docs
+- `src-tauri/src/breaks/mod.rs` - `apply`
 - `src-tauri/src/breaks/stopwatch.rs` - module docs
 - `src-tauri/src/breaks/store.rs` - `close_orphans`

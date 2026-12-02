@@ -32,6 +32,19 @@ pub(crate) fn refresh_tray(app: &AppHandle, timers: &[Timer]) {
     }
 }
 
+pub(crate) fn refresh_tray_from_store(app: &AppHandle) {
+    let timers = app
+        .state::<AppState>()
+        .store
+        .lock()
+        .map_err(|error| error.to_string())
+        .and_then(|store| store.snapshot());
+    match timers {
+        Ok(timers) => refresh_tray(app, &timers),
+        Err(error) => eprintln!("tray refresh failed: {error}"),
+    }
+}
+
 #[tauri::command]
 pub fn list_timers(app: AppHandle) -> Timers {
     let state = app.state::<AppState>();
@@ -52,24 +65,32 @@ pub fn create_timer(app: AppHandle, label: String) -> Timers {
 
 #[tauri::command]
 pub fn start_timer(app: AppHandle, id: String) -> Timers {
+    let timers = resume_timer_in_store(&app, &id)?;
+    refresh_tray(&app, &timers);
+    Ok(timers)
+}
+
+pub(crate) fn resume_timer_in_store(app: &AppHandle, id: &str) -> Timers {
     let linked = {
         let state = app.state::<AppState>();
         let store = state.store.lock().map_err(|error| error.to_string())?;
-        store.linked_ids(&id)?
+        store.linked_ids(id)?
     };
-    let timers = start_timer_by_id(&app, &id)?;
-    crate::accounts::forget_paused_stopwatches(&app, &linked);
+    let timers = start_timer_in_store(app, id)?;
+    crate::accounts::forget_paused_stopwatches(app, &linked);
     Ok(timers)
 }
 
 pub fn start_timer_by_id(app: &AppHandle, id: &str) -> Timers {
-    let timers = {
-        let state = app.state::<AppState>();
-        let mut store = state.store.lock().map_err(|error| error.to_string())?;
-        store.start(id)?
-    };
+    let timers = start_timer_in_store(app, id)?;
     refresh_tray(app, &timers);
     Ok(timers)
+}
+
+fn start_timer_in_store(app: &AppHandle, id: &str) -> Timers {
+    let state = app.state::<AppState>();
+    let mut store = state.store.lock().map_err(|error| error.to_string())?;
+    store.start(id)
 }
 
 #[tauri::command]
@@ -78,13 +99,15 @@ pub fn pause_timer(app: AppHandle, id: String) -> Timers {
 }
 
 pub fn pause_timer_by_id(app: &AppHandle, id: &str) -> Timers {
-    let timers = {
-        let state = app.state::<AppState>();
-        let mut store = state.store.lock().map_err(|error| error.to_string())?;
-        store.pause(id)?
-    };
+    let timers = pause_timer_in_store(app, id)?;
     refresh_tray(app, &timers);
     Ok(timers)
+}
+
+pub(crate) fn pause_timer_in_store(app: &AppHandle, id: &str) -> Timers {
+    let state = app.state::<AppState>();
+    let mut store = state.store.lock().map_err(|error| error.to_string())?;
+    store.pause(id)
 }
 
 #[tauri::command]

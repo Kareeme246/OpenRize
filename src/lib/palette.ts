@@ -11,6 +11,8 @@ export const PALETTE = [
   "#9b87df",
 ];
 
+export const DEFAULT_SWATCHES: readonly string[] = [...PALETTE];
+
 function slotFor(key: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) {

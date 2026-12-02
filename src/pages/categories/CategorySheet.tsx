@@ -3,12 +3,13 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FIELD, TEXTAREA_FIELD } from "../../components/Page";
 import { Toggle } from "../../components/SegmentedControl";
 import { Field, Sheet } from "../../components/Sheet";
+import { SwatchPicker } from "../../components/SwatchPicker";
 import { noLlm, useAiStatus } from "../../hooks/useAiStatus";
+import { useSettings } from "../../hooks/useSettings";
 import { useToast } from "../../hooks/useToast";
 import * as api from "../../lib/api";
 import { describeError } from "../../lib/api";
 import { plural } from "../../lib/format";
-import { PALETTE } from "../../lib/palette";
 import { shortcutLabel } from "../../lib/platform";
 import type {
   Category,
@@ -28,11 +29,12 @@ interface CategorySheetProps {
 }
 
 function leastUsedSwatch(
+  swatches: string[],
   categories: Category[] = [],
   exceptId?: string,
 ): string {
   const counts = new Map<string, number>();
-  for (const swatch of PALETTE) {
+  for (const swatch of swatches) {
     counts.set(swatch.toLowerCase(), 0);
   }
   for (const cat of categories) {
@@ -40,9 +42,9 @@ function leastUsedSwatch(
     const key = cat.color.toLowerCase();
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  let best = PALETTE[0];
+  let best = swatches[0] ?? "";
   let min = Infinity;
-  for (const swatch of PALETTE) {
+  for (const swatch of swatches) {
     const c = counts.get(swatch.toLowerCase()) ?? 0;
     if (c < min) {
       min = c;
@@ -61,11 +63,12 @@ export function CategorySheet({
   onRemoved,
 }: CategorySheetProps) {
   const showToast = useToast();
+  const { settings } = useSettings();
   const aiStatus = useAiStatus();
   const mlUnavailable = noLlm(aiStatus);
   const [name, setName] = useState(category?.name ?? "");
   const [color, setColor] = useState(() =>
-    category ? category.color : leastUsedSwatch(categories),
+    category ? category.color : leastUsedSwatch(settings.swatches, categories),
   );
   const [description, setDescription] = useState(category?.description ?? "");
   const [hints, setHints] = useState(category?.aiHints ?? "");
@@ -173,45 +176,24 @@ export function CategorySheet({
         error={error}
         width="md"
       >
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-          <Field label="Name" htmlFor="category-name">
-            <input
-              id="category-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              // biome-ignore lint/a11y/noAutofocus: sheet opens to edit name
-              autoFocus
-              placeholder="e.g. Sales"
-              className={FIELD}
-              required
-            />
-          </Field>
-          <Field label="Colour">
-            <div className="flex h-8 items-center gap-1">
-              {PALETTE.map((swatch) => (
-                <label
-                  key={swatch}
-                  className={`size-5 cursor-pointer rounded-full transition-transform has-focus-visible:ring-2 has-focus-visible:ring-accent ${
-                    color.toLowerCase() === swatch.toLowerCase()
-                      ? "scale-110 ring-2 ring-fg-strong ring-offset-2 ring-offset-panel"
-                      : "hover:scale-110"
-                  }`}
-                  style={{ backgroundColor: swatch }}
-                >
-                  <input
-                    type="radio"
-                    name="category-colour"
-                    value={swatch}
-                    checked={color.toLowerCase() === swatch.toLowerCase()}
-                    onChange={() => setColor(swatch)}
-                    aria-label={`Colour ${swatch}`}
-                    className="sr-only"
-                  />
-                </label>
-              ))}
-            </div>
-          </Field>
-        </div>
+        <Field label="Name" htmlFor="category-name">
+          <input
+            id="category-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            // biome-ignore lint/a11y/noAutofocus: sheet opens to edit name
+            autoFocus
+            placeholder="e.g. Sales"
+            className={FIELD}
+            required
+          />
+        </Field>
+
+        <SwatchPicker
+          name="category-colour"
+          value={color}
+          onChange={setColor}
+        />
 
         <Field
           label={`What counts as ${name.trim() || "this category"}?`}

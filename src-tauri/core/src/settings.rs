@@ -120,6 +120,29 @@ const MAX_CUSTOM_PROMPT_CHARS: usize = 1_000;
 pub const DEFAULT_WEEKLY_TARGET_HOURS: u16 = 40;
 pub const MAX_WEEKLY_TARGET_HOURS: u16 = 168;
 
+pub const MAX_SWATCHES: usize = 20;
+const DEFAULT_SWATCHES: [&str; 10] = [
+    "#75a4e5", "#56c2b1", "#52b788", "#df84b5", "#e4817d", "#9aa6b4", "#bfa181", "#707bf0",
+    "#66b1df", "#9b87df",
+];
+
+fn normalize_swatch(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    let digits = trimmed.strip_prefix('#').unwrap_or(trimmed);
+    (digits.len() == 6
+        && digits
+            .chars()
+            .all(|character| character.is_ascii_hexdigit()))
+    .then(|| format!("#{digits}"))
+}
+
+fn default_swatches() -> Vec<String> {
+    DEFAULT_SWATCHES
+        .iter()
+        .map(|swatch| (*swatch).to_string())
+        .collect()
+}
+
 pub const DEFAULT_TRACKING_START: &str = "07:00";
 pub const DEFAULT_TRACKING_END: &str = "19:00";
 
@@ -460,6 +483,7 @@ pub struct Settings {
     pub breaks: BreakSettings,
     pub stopwatch_reminder: StopwatchReminder,
     pub notification_placement: NotificationPlacement,
+    pub swatches: Vec<String>,
 }
 
 impl Default for Settings {
@@ -483,6 +507,7 @@ impl Default for Settings {
             breaks: BreakSettings::default(),
             stopwatch_reminder: StopwatchReminder::default(),
             notification_placement: NotificationPlacement::default(),
+            swatches: default_swatches(),
         }
     }
 }
@@ -510,6 +535,16 @@ impl Settings {
         self.breaks = self.breaks.normalized();
         self.stopwatch_reminder.after_minutes =
             self.stopwatch_reminder.after_minutes.clamp(30, 720);
+        self.swatches = self
+            .swatches
+            .iter()
+            .filter_map(|swatch| normalize_swatch(swatch))
+            .collect();
+        let start = self.swatches.len().saturating_sub(MAX_SWATCHES);
+        self.swatches = self.swatches.split_off(start);
+        if self.swatches.is_empty() {
+            self.swatches = default_swatches();
+        }
         self
     }
 }
@@ -959,6 +994,7 @@ mod tests {
                     breaks: BreakSettings::default(),
                     stopwatch_reminder: StopwatchReminder::default(),
                     notification_placement: NotificationPlacement::TopLeft,
+                    swatches: vec!["#112233".to_string()],
                 })
                 .unwrap();
         }
@@ -1445,5 +1481,40 @@ mod tests {
         assert_eq!(fs::read_to_string(new.join(FILE_NAME)).unwrap(), body);
         assert!(!legacy.exists());
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn swatches_seed_to_defaults_and_keep_the_newest_twenty() {
+        let dir = temp_dir("swatches");
+        assert_eq!(Settings::default().swatches, default_swatches());
+
+        let mut store = SettingsStore::load(&dir).unwrap();
+        assert_eq!(store.snapshot().swatches.len(), DEFAULT_SWATCHES.len());
+
+        let filled: Vec<String> = (0..25).map(|index| format!("#0000{index:02x}")).collect();
+        let saved = store
+            .set(Settings {
+                swatches: filled.clone(),
+                ..Settings::default()
+            })
+            .unwrap();
+        assert_eq!(saved.swatches, filled[5..].to_vec());
+
+        let cleaned = store
+            .set(Settings {
+                swatches: vec!["not-a-colour".to_string(), "#ABCDEF".to_string()],
+                ..Settings::default()
+            })
+            .unwrap();
+        assert_eq!(cleaned.swatches, vec!["#ABCDEF".to_string()]);
+
+        let empty = store
+            .set(Settings {
+                swatches: Vec::new(),
+                ..Settings::default()
+            })
+            .unwrap();
+        assert_eq!(empty.swatches, default_swatches());
+        let _ = fs::remove_dir_all(dir);
     }
 }

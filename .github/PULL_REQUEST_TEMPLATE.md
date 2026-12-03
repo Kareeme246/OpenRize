@@ -4,4 +4,4 @@
 ## How was this tested?
 
 - [ ] `pnpm fix` and `pnpm verify` pass locally
-- [ ] UI changes were checked with `pnpm dev:screenshot` (see AGENTS.md)
+- [ ] UI changes were checked with `pnpm dev:screenshot` (see the `drive-app` skill)

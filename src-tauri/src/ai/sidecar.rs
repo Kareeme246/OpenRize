@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 use super::spawn;
 
-const PROTOCOL_VERSION: &str = "1";
+const PROTOCOL_VERSION: &str = "2";
 const BINARY_NAME: &str = "openrize-ml";
 pub const IDLE_STOP_AFTER: Duration = Duration::from_secs(10 * 60);
 const MAX_BACKOFF: Duration = Duration::from_secs(10 * 60);

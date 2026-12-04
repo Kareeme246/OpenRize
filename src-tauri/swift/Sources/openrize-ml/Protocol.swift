@@ -43,34 +43,22 @@ struct EmbedResult: Encodable {
     let dimension: Int
 }
 
-struct Choice: Decodable {
-    let id: String
+struct Field: Decodable {
     let name: String
-    let description: String?
-    let hint: String?
-}
-
-struct Example: Decodable {
-    let features: String
-    let category: String
-    let project: String?
+    let description: String
+    let choices: [String]?
 }
 
 struct ClassifyParams: Decodable {
-    let features: String
-    let categories: [Choice]
-    let projects: [Choice]?
-    let examples: [Example]?
-    let customInstructions: String?
+    let instructions: String
+    let prompt: String
+    let fields: [Field]
     let samples: Int?
     let temperature: Double?
 }
 
 struct ClassifyResult: Encodable {
-    let categoryVotes: [String: Int]
-    let projectVotes: [String: Int]?
-    let description: String?
-    let samples: Int
+    let samples: [[String: String]]
     let latencyMs: Int
 }
 

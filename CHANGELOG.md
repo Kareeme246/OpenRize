@@ -5,6 +5,20 @@ All notable changes are documented here. Entries are generated from commit histo
 ## [unreleased]
 
 ### Features
+- One shared custom colour set for project and category sheets (#192)
+
+### Bug Fixes
+- **breaks:** Stop the break reminder deadlocking the main thread (#191)
+
+### Refactoring
+- Remove code comments, move decisions into ADRs and ratchet new ones (#190)
+
+### Documentation
+- Drop the dependency advisory check from the release steps (#182)
+- Slim down AGENTS.md (#193)
+## [0.10.3] - 2026-11-17
+
+### Features
 - **settings:** Add a View changelog toggle to the Updates section (#172)
 - **stopwatches:** Add sections and turn groups into linked tags (#173)
 - **ai:** Report AI status by provider and stop queueing embed jobs without an embedder (#175)
@@ -19,6 +33,9 @@ All notable changes are documented here. Entries are generated from commit histo
 - Slim code comments to the non-obvious why (#174)
 - **ai:** Put Apple's model behind a provider layer and add the golden-set benchmark (#171)
 - Second comment audit, drop comments that restate code (#178)
+
+### Documentation
+- Update changelog for v0.10.3
 ## [0.9.52] - 2026-11-05
 
 ### Features

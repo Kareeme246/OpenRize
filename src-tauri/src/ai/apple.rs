@@ -1,11 +1,9 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use openrize_core::ai::arbiter::Votes;
-use openrize_core::ai::prompt::LlmRequest;
-use openrize_core::ai::store;
+use openrize_core::ai::prompt::{self, LlmRequest};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::provider::{
     Availability, Capabilities, Classified, Egress, EmbedModel, Provider, ProviderId, ProviderKind,
@@ -70,6 +68,47 @@ pub fn capabilities_of(caps: &sidecar::Capabilities) -> Capabilities {
     }
 }
 
+fn classify_params(request: &LlmRequest, samples: u32, temperature: Option<f64>) -> Value {
+    let built = prompt::build(request);
+    let mut params = json!({
+        "instructions": built.system,
+        "prompt": built.user,
+        "fields": prompt::fields(request),
+        "samples": samples,
+    });
+    if let Some(temperature) = temperature {
+        params["temperature"] = json!(temperature);
+    }
+    params
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ClassifyReply {
+    samples: Vec<HashMap<String, String>>,
+    #[serde(default)]
+    latency_ms: u64,
+}
+
+fn classified(reply: ClassifyReply, request: &LlmRequest) -> Result<Classified, String> {
+    if reply.samples.is_empty() {
+        return Err("the on-device model returned no samples".to_string());
+    }
+    let samples: Vec<prompt::Sample> = reply
+        .samples
+        .iter()
+        .map(|fields| prompt::sample_from(|key| fields.get(key).map(String::as_str), request))
+        .collect();
+    let (category, project, description) = prompt::tally(&samples, request.projects.is_some());
+    Ok(Classified {
+        category,
+        project,
+        description,
+        samples: samples.len() as u32,
+        latency_ms: reply.latency_ms,
+    })
+}
+
 impl Provider for AppleProvider {
     fn id(&self) -> ProviderId {
         id_for(self.sidecar.capabilities())
@@ -85,49 +124,12 @@ impl Provider for AppleProvider {
         samples: u32,
         temperature: Option<f64>,
     ) -> Result<Classified, String> {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Reply {
-            category_votes: HashMap<String, u32>,
-            project_votes: Option<HashMap<String, u32>>,
-            description: Option<String>,
-            samples: u32,
-            #[serde(default)]
-            latency_ms: u64,
-        }
-        let mut params = json!({
-            "features": request.features,
-            "categories": request.categories,
-            "examples": request.examples,
-            "customInstructions": request.custom,
-            "samples": samples,
-        });
-        if let Some(projects) = &request.projects {
-            params["projects"] = json!(projects);
-        }
-        if let Some(temperature) = temperature {
-            params["temperature"] = json!(temperature);
-        }
-        let reply: Reply = self
-            .sidecar
-            .call("classify", params, sidecar::TIMEOUT_CLASSIFY)?;
-        let votes = |counts: HashMap<String, u32>| Votes {
-            counts: counts
-                .into_iter()
-                .map(|(id, n)| (store::label_from_model(&id), n))
-                .collect(),
-            samples: reply.samples,
-        };
-        Ok(Classified {
-            category: votes(reply.category_votes),
-            project: request
-                .projects
-                .is_some()
-                .then(|| votes(reply.project_votes.unwrap_or_default())),
-            description: reply.description.filter(|d| !d.is_empty()),
-            samples: reply.samples,
-            latency_ms: reply.latency_ms,
-        })
+        let reply: ClassifyReply = self.sidecar.call(
+            "classify",
+            classify_params(request, samples, temperature),
+            sidecar::TIMEOUT_CLASSIFY,
+        )?;
+        classified(reply, request)
     }
 
     fn embed(&mut self, texts: &[String]) -> Result<Vec<Option<Vec<f32>>>, String> {
@@ -168,6 +170,110 @@ mod tests {
             os: "26.1".to_string(),
             version: "1".to_string(),
         }
+    }
+
+    fn choice(id: &str, name: &str) -> prompt::Choice {
+        prompt::Choice {
+            id: id.into(),
+            name: name.into(),
+            description: None,
+            hint: None,
+        }
+    }
+
+    fn request() -> LlmRequest {
+        LlmRequest {
+            features: "Apps: Xcode 70%, Terminal 30%".into(),
+            categories: vec![choice("c1", "Coding"), choice("c2", "Email")],
+            projects: Some(vec![choice("p1", "Alpha"), choice("p2", "Alpha")]),
+            examples: vec![prompt::Example {
+                features: "Apps: Mail 90%".into(),
+                category: "Email".into(),
+                project: None,
+            }],
+            custom: "Be terse.".into(),
+        }
+    }
+
+    #[test]
+    fn apples_model_is_asked_the_prompt_rust_builds() {
+        let request = request();
+        let built = prompt::build(&request);
+        let params = classify_params(&request, 3, Some(0.7));
+        assert_eq!(params["instructions"], built.system);
+        assert_eq!(params["prompt"], built.user);
+        assert_eq!(params["fields"], json!(prompt::fields(&request)));
+        assert_eq!(
+            params["fields"][2]["choices"],
+            json!(["Alpha", "Alpha (2)", "No project"])
+        );
+        assert_eq!(params["samples"], 3);
+        assert_eq!(params["temperature"], 0.7);
+        assert!(classify_params(&request, 1, None)
+            .get("temperature")
+            .is_none());
+    }
+
+    #[test]
+    fn apples_samples_are_counted_as_the_local_models_are() {
+        let request = request();
+        let sample = |category: &str, project: &str, description: &str| {
+            HashMap::from([
+                ("category".to_string(), category.to_string()),
+                ("project".to_string(), project.to_string()),
+                ("description".to_string(), description.to_string()),
+            ])
+        };
+        let reply = ClassifyReply {
+            samples: vec![
+                sample("Coding", "Alpha (2)", "Shipped the release"),
+                sample("Gardening", "Beta", "Shipped the release"),
+                sample("Coding", "No project", ""),
+            ],
+            latency_ms: 42,
+        };
+        let classified = classified(reply, &request).unwrap();
+        assert_eq!(classified.samples, 3);
+        assert_eq!(classified.latency_ms, 42);
+        assert_eq!(classified.category.samples, 3);
+        assert_eq!(
+            classified.category.counts,
+            HashMap::from([(Some("c1".to_string()), 2)])
+        );
+        let project = classified.project.unwrap();
+        assert_eq!(
+            project.counts,
+            HashMap::from([(Some("p2".to_string()), 1), (None, 2)])
+        );
+        assert_eq!(
+            classified.description.as_deref(),
+            Some("Shipped the release")
+        );
+
+        let local: Vec<prompt::Sample> = [
+            r#"{"category":"Coding","project":"Alpha (2)","description":"Shipped the release"}"#,
+            r#"{"category":"Gardening","project":"Beta","description":"Shipped the release"}"#,
+            r#"{"category":"Coding","project":"No project","description":""}"#,
+        ]
+        .iter()
+        .map(|reply| prompt::parse_reply(reply, &request).unwrap())
+        .collect();
+        let (category, project, description) = prompt::tally(&local, true);
+        assert_eq!(category.counts, classified.category.counts);
+        assert_eq!(
+            project.unwrap().counts,
+            HashMap::from([(Some("p2".to_string()), 1), (None, 2)])
+        );
+        assert_eq!(description, classified.description);
+    }
+
+    #[test]
+    fn a_reply_without_samples_is_an_error() {
+        let reply = ClassifyReply {
+            samples: vec![],
+            latency_ms: 0,
+        };
+        assert!(classified(reply, &request()).is_err());
     }
 
     #[test]

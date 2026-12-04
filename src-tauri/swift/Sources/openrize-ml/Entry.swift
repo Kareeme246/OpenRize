@@ -1,6 +1,6 @@
 import Foundation
 
-let protocolVersion = "1"
+let protocolVersion = "2"
 
 @main
 struct OpenRizeML {

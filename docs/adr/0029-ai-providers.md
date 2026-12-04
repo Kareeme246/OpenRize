@@ -16,12 +16,13 @@ Provider model:
 - `AiLlm` (`Apple`, `Local`, `None`) in `src-tauri/core/src/settings.rs` chooses it; Apple's model exists only on a Mac (the default is `Apple` on macOS, `None` elsewhere). `Worker::llm` asks only the model `ai_llm` names; when it is not ready the job runs on rules and the personal model instead of falling back to another LLM.
 - `openai.rs` talks to any OpenAI-compatible chat server using only the request subset every such server accepts, so a later bring-your-own endpoint is one more `Endpoint` variant. Its client is blocking because the AI worker is a plain thread.
 - `apple.rs` wraps Apple's model as a `Provider` over the sidecar. The personal classifier stays Apple-only, so the worker reaches it through `sidecar_mut`.
+- Rust owns the classification prompt and the counting for every provider. `prompt::build` writes the instructions and prompt, and `prompt::fields` lists the answer fields with their descriptions and allowed names. The local provider turns those into a JSON schema; the sidecar's `classify` receives them as they are and only runs Apple's model, returning each sample's raw answers. Both providers map answers to ids with `prompt::sample_from` and count votes with `prompt::tally`: an unknown category is no vote, and an unknown project, or "No project", is a vote for no project. `PROMPT_VERSION` therefore describes what either model was asked.
 
 Untrusted output:
 
 - `prompt::json_schema` builds the `response_format: json_schema` schema (name `ActivityLabel`, strict), kept OpenAI strict-mode compatible: flat, all keys required, no extra properties. Category and project are enums of the live choices.
 - `prompt::parse_reply` never trusts the server: it takes the first balanced JSON object (surrounding prose or a code fence is fine) and errors only when none can be parsed.
-- On Apple, `Language.swift` uses guided generation with a `DynamicGenerationSchema` restricting `category` and `project` to the lists Rust sends, so the model cannot name something that does not exist.
+- On Apple, `Language.swift` uses guided generation with a `DynamicGenerationSchema` built from the fields Rust sends, restricting each field with choices to those names, so the model cannot name something that does not exist.
 
 Recorded versions:
 
@@ -56,4 +57,5 @@ Runtime and sidecar:
 - `src-tauri/swift/Package.swift` - `linkerSettings` (weak `FoundationModels`)
 - `src-tauri/swift/Sources/openrize-ml/Entry.swift` - `protocolFd`
 - `src-tauri/swift/Sources/openrize-ml/Language.swift` - `Language`
+- `src-tauri/core/src/ai/prompt.rs` - `fields`, `sample_from`, `tally`
 - `src-tauri/swift/Sources/openrize-ml/Protocol.swift` - `Envelope`

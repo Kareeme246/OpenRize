@@ -149,33 +149,51 @@ fn project_names(request: &LlmRequest) -> Option<Vec<String>> {
     request.projects.as_deref().map(unique_names)
 }
 
-pub fn json_schema(request: &LlmRequest) -> Value {
-    let mut properties = Map::new();
-    properties.insert(
-        "description".into(),
-        json!({"type": "string", "description": DESCRIPTION_FIELD_HELP}),
-    );
-    properties.insert(
-        "category".into(),
-        json!({
-            "type": "string",
-            "description": "The category that best describes the work.",
-            "enum": unique_names(&request.categories),
-        }),
-    );
-    let mut required = vec!["description", "category"];
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Field {
+    pub name: &'static str,
+    pub description: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub choices: Option<Vec<String>>,
+}
+
+pub fn fields(request: &LlmRequest) -> Vec<Field> {
+    let mut fields = vec![
+        Field {
+            name: "description",
+            description: DESCRIPTION_FIELD_HELP.to_string(),
+            choices: None,
+        },
+        Field {
+            name: "category",
+            description: "The category that best describes the work.".to_string(),
+            choices: Some(unique_names(&request.categories)),
+        },
+    ];
     if let Some(mut names) = project_names(request) {
         names.push(NO_PROJECT.to_string());
-        properties.insert(
-            "project".into(),
-            json!({
-                "type": "string",
-                "description": format!("The project this work belongs to, or \"{NO_PROJECT}\"."),
-                "enum": names,
-            }),
-        );
-        required.push("project");
+        fields.push(Field {
+            name: "project",
+            description: format!("The project this work belongs to, or \"{NO_PROJECT}\"."),
+            choices: Some(names),
+        });
     }
+    fields
+}
+
+pub fn json_schema(request: &LlmRequest) -> Value {
+    let fields = fields(request);
+    let properties: Map<String, Value> = fields
+        .iter()
+        .map(|field| {
+            let mut property = json!({"type": "string", "description": field.description});
+            if let Some(choices) = &field.choices {
+                property["enum"] = json!(choices);
+            }
+            (field.name.to_string(), property)
+        })
+        .collect();
+    let required: Vec<&str> = fields.iter().map(|field| field.name).collect();
     json!({
         "type": "object",
         "properties": properties,
@@ -296,8 +314,13 @@ pub fn parse_reply(text: &str, request: &LlmRequest) -> Result<Sample, String> {
     let cleaned = strip_think(text)?;
     let object = first_json_object(&cleaned)
         .ok_or_else(|| "the reply did not contain a JSON object".to_string())?;
-    let get = |key: &str| object.get(key).and_then(Value::as_str);
+    Ok(sample_from(
+        |key| object.get(key).and_then(Value::as_str),
+        request,
+    ))
+}
 
+pub fn sample_from<'a>(get: impl Fn(&str) -> Option<&'a str>, request: &LlmRequest) -> Sample {
     let category_names = unique_names(&request.categories);
     let category = id_for(&request.categories, &category_names, get("category"));
     let project = request.projects.as_deref().map(|projects| {
@@ -305,11 +328,11 @@ pub fn parse_reply(text: &str, request: &LlmRequest) -> Result<Sample, String> {
         id_for(projects, &names, get("project"))
     });
     let description = get("description").and_then(description_ok);
-    Ok(Sample {
+    Sample {
         category,
         project,
         description,
-    })
+    }
 }
 
 pub fn tally(samples: &[Sample], want_project: bool) -> (Votes, Option<Votes>, Option<String>) {
@@ -464,6 +487,20 @@ Choose the category that fits that main thread.";
         assert_eq!(without["required"], json!(["description", "category"]));
         assert!(without["properties"].get("project").is_none());
         assert_eq!(without["additionalProperties"], false);
+    }
+
+    #[test]
+    fn fields_carry_the_names_the_model_may_answer() {
+        let with = fields(&request(true));
+        let names: Vec<&str> = with.iter().map(|field| field.name).collect();
+        assert_eq!(names, ["description", "category", "project"]);
+        assert_eq!(with[0].choices, None);
+        assert_eq!(with[1].choices, Some(vec!["Coding".into(), "Email".into()]));
+        assert_eq!(
+            with[2].choices,
+            Some(vec!["Alpha".into(), "Alpha (2)".into(), NO_PROJECT.into()])
+        );
+        assert_eq!(fields(&request(false)).len(), 2);
     }
 
     #[test]

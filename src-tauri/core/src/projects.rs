@@ -9,17 +9,13 @@ use crate::activity::{segment_from_row, ActivitySegment, ActivityStore, KIND_BRE
 use crate::ai::rules::Rule;
 use crate::err;
 use crate::models::{NewClient, NewProject};
+use crate::palette::PALETTE;
 
 pub const ORIGIN_HINT: &str = "hint";
 const MIN_KEYWORD_CHARS: usize = 3;
 const DISCOVERY_MIN_MS: u64 = 30 * 60 * 1000;
 const DISCOVERY_LIMIT: usize = 5;
 const DISMISSED_KEY: &str = "project_suggestions_dismissed";
-
-pub const PALETTE: [&str; 10] = [
-    "#75a4e5", "#56c2b1", "#52b788", "#df84b5", "#e4817d", "#9aa6b4", "#bfa181", "#707bf0",
-    "#66b1df", "#9b87df",
-];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hint {
@@ -724,7 +720,7 @@ pub fn import_csv(
             NewProject {
                 client_id,
                 name,
-                color: PALETTE[(summary.created as usize) % PALETTE.len()].to_string(),
+                color: PALETTE[(summary.created as usize) % PALETTE.len()].clone(),
                 description: None,
                 ai_hints: None,
                 status: None,
@@ -771,7 +767,7 @@ mod tests {
         NewProject {
             client_id: None,
             name: name.to_string(),
-            color: PALETTE[0].to_string(),
+            color: PALETTE[0].clone(),
             description: None,
             ai_hints: hints.map(str::to_string),
             status: None,

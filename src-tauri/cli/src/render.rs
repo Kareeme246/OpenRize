@@ -1,4 +1,5 @@
 use chrono::{Local, TimeZone};
+use openrize_core::palette::PALETTE;
 use serde_json::Value;
 
 use crate::{
@@ -9,18 +10,13 @@ use crate::{
 
 const PRIVATE_KEYS: [&str; 3] = ["title", "titles", "url"];
 
-const PALETTE: [&str; 10] = [
-    "#75a4e5", "#56c2b1", "#52b788", "#df84b5", "#e4817d", "#9aa6b4", "#bfa181", "#707bf0",
-    "#66b1df", "#9b87df",
-];
-
 pub fn color_for(name: &str) -> String {
     let mut hash: u32 = 0x811c9dc5;
     for unit in name.encode_utf16() {
         hash ^= u32::from(unit);
         hash = hash.wrapping_mul(0x01000193);
     }
-    PALETTE[hash as usize % PALETTE.len()].to_string()
+    PALETTE[hash as usize % PALETTE.len()].clone()
 }
 
 pub fn redact(value: &mut Value) {
@@ -1135,9 +1131,15 @@ mod tests {
     }
 
     #[test]
-    fn colors_match_the_frontend_palette() {
+    fn a_name_takes_its_colour_from_the_shared_palette() {
         assert_eq!(color_for("Acme"), "#9aa6b4");
         assert_eq!(color_for("Deep work"), "#e4817d");
+        let picked: std::collections::BTreeSet<String> = (0..200)
+            .map(|index| color_for(&format!("Project {index}")))
+            .collect();
+        let palette: std::collections::BTreeSet<String> =
+            openrize_core::palette::PALETTE.iter().cloned().collect();
+        assert_eq!(picked, palette);
     }
 
     #[test]

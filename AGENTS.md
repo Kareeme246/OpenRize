@@ -1,10 +1,23 @@
 OpenRize is a Tauri desktop app: a React + TypeScript frontend in `src/` and a Rust backend in `src-tauri/`.
-Subsystem rules live in the nearest `AGENTS.md` below this one and load only when you work there.
 
 - Before building a feature, ask the user whether it lives in `src-tauri` (Rust), `src` (React), or both.
 - macOS is supported, Windows is experimental (CI-checked, released on demand), Linux is not yet.
 - Every user-facing change bumps the patch version in the same PR and uses a Conventional Commit subject; see `RELEASING.md`.
 - After a change to the shared foundation merges, record it for Klock (`../klock`) with the `sync-klock` skill.
+
+## Guides
+
+Read the guide before working in its area:
+
+| Area | Guide |
+| --- | --- |
+| React frontend (`src/`) | `docs/guides/frontend.md` |
+| Rust backend (`src-tauri/`), platform code, AI sidecar | `docs/guides/backend.md` |
+| `rize` CLI, or a Tauri command it uses | `docs/guides/cli.md` |
+| Invoices | `docs/guides/invoices.md` |
+| CI workflows (`.github/`) | `docs/guides/ci.md` |
+| Releasing | `RELEASING.md` |
+| Why the code is the way it is | `docs/adr/README.md` |
 
 ## Verifying changes
 
@@ -19,7 +32,7 @@ To see a change in the real app use the `drive-app` skill (`drive-app-windows` o
 
 ## Maintaining these files
 
-Every `CLAUDE.md` only imports its sibling `AGENTS.md`; edit the `AGENTS.md`. Put a rule in the `AGENTS.md` of the
-narrowest directory it applies to (add a `CLAUDE.md` containing `@AGENTS.md` next to a new one), and multi-step
-procedures in a skill under `.agents/skills/`. Only add a line an agent would get wrong without it and could not
-learn from the code; point to the authoritative file instead of repeating it. Prune before appending.
+`CLAUDE.md` only imports this file; edit `AGENTS.md`. Keep this file to what nearly every session needs. Area knowledge
+goes in a guide under `docs/guides/` (add a row above for a new one), decisions in an ADR, and multi-step procedures in a
+skill under `.agents/skills/`. Only write what an agent would get wrong without it and could not learn from the code;
+point to the authoritative file instead of repeating it. Prune before appending.

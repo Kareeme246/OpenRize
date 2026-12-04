@@ -12,5 +12,5 @@
 
   A few lines of OS code stay inline under `#[cfg(target_os = "macos")]` / `#[cfg(windows)]`.
 - Check Windows code from a Mac with the `x86_64-pc-windows-gnu` rustup target and Homebrew `mingw-w64`: in `src-tauri`, `CC_x86_64_pc_windows_gnu=x86_64-w64-mingw32-gcc cargo clippy --target x86_64-pc-windows-gnu --all-targets -- -D warnings`.
-- `build.rs` compiles the Swift AI sidecar (`swift/`, `docs/adr/0028-ai-pipeline.md`), so every macOS Rust build needs Xcode 26+. Bump `protocolVersion` in `swift/Sources/openrize-ml/Entry.swift` and `PROTOCOL_VERSION` in `src/ai/sidecar.rs` together when the wire format changes.
-- Changing a Tauri command that backs a `rize` CLI command updates `cli/COMMANDS.md`.
+- `src-tauri/build.rs` compiles the Swift AI sidecar (`src-tauri/swift/`, `docs/adr/0028-ai-pipeline.md`), so every macOS Rust build needs Xcode 26+. Bump `protocolVersion` in `src-tauri/swift/Sources/openrize-ml/Entry.swift` and `PROTOCOL_VERSION` in `src-tauri/src/ai/sidecar.rs` together when the wire format changes.
+- Changing a Tauri command that backs a `rize` CLI command updates `src-tauri/cli/COMMANDS.md` (see [cli.md](cli.md)).

@@ -4,14 +4,9 @@ import { useSettings } from "../hooks/useSettings";
 import { entryEnd, isLocked, isTyping } from "../lib/entries";
 import { entryShortcut } from "../lib/entryShortcuts";
 import { formatDuration, formatTime } from "../lib/format";
-import {
-  MERGE_GAP_MS,
-  type MergeBlock,
-  type MergeCandidate,
-  mergeBlocks,
-} from "../lib/merge";
+import { type MergeBlock, mergeBlocks } from "../lib/merge";
 import { shortcutLabel } from "../lib/platform";
-import type { Category, Project } from "../lib/types";
+import type { Category, MergeCandidates, Project } from "../lib/types";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EntryReviewPanel } from "./EntryReviewPanel";
 import { SplitDialog } from "./SplitDialog";
@@ -21,7 +16,7 @@ interface EntryReviewSheetProps {
   categories: Category[];
   projects: Project[];
   reviewPosition?: { index: number; total: number };
-  mergeCandidates?: MergeCandidate;
+  mergeCandidates?: MergeCandidates;
   onAccept?: (id: string) => void;
   onReject?: (id: string) => void;
   onClose?: () => void;
@@ -29,16 +24,21 @@ interface EntryReviewSheetProps {
   pickSplitOnTimeline?: boolean;
 }
 
-const MERGE_BLOCKED: Record<"prev" | "next", Record<MergeBlock, string>> = {
-  prev: {
-    none: `No earlier entry on the same day within ${formatDuration(MERGE_GAP_MS)} of this one.`,
-    locked: "The earlier entry is approved. Unapprove it to merge.",
-  },
-  next: {
-    none: `No later entry on the same day within ${formatDuration(MERGE_GAP_MS)} of this one.`,
-    locked: "The later entry is approved. Unapprove it to merge.",
-  },
-};
+function mergeBlockedText(
+  maxGapMs: number,
+): Record<"prev" | "next", Record<MergeBlock, string>> {
+  const within = formatDuration(maxGapMs);
+  return {
+    prev: {
+      none: `No earlier entry on the same day within ${within} of this one.`,
+      locked: "The earlier entry is approved. Unapprove it to merge.",
+    },
+    next: {
+      none: `No later entry on the same day within ${within} of this one.`,
+      locked: "The later entry is approved. Unapprove it to merge.",
+    },
+  };
+}
 
 export function EntryReviewSheet({
   review,
@@ -62,9 +62,10 @@ export function EntryReviewSheet({
   const nextId = mergeCandidates?.next?.id;
   const locked = detail ? isLocked(detail.entry) : false;
   const blocks = mergeBlocks(mergeCandidates, isLocked);
+  const blockedText = detail && mergeBlockedText(detail.merge.maxGapMs);
   const mergeBlocked = {
-    prev: blocks.prev && MERGE_BLOCKED.prev[blocks.prev],
-    next: blocks.next && MERGE_BLOCKED.next[blocks.next],
+    prev: blocks.prev && blockedText?.prev[blocks.prev],
+    next: blocks.next && blockedText?.next[blocks.next],
   };
 
   useEffect(() => {

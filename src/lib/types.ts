@@ -500,6 +500,15 @@ export interface EntryDetail {
   suggestions: FieldSuggestion[];
   ruleSuggestion?: RuleSuggestion;
   job?: ClassifyJob;
+  merge: MergeCandidates;
+}
+
+export interface MergeCandidates {
+  prev?: TimeEntry;
+  prevGapMs?: number;
+  next?: TimeEntry;
+  nextGapMs?: number;
+  maxGapMs: number;
 }
 
 export interface AppRecord {

@@ -1,13 +1,11 @@
-export type Band = "high" | "medium" | "low";
+import type { Band } from "./types";
 
-export const HIGH = 0.85;
-export const PREFILL = 0.6;
 export const METER_SEGMENTS = 5;
 
-export function band(confidence: number): Band {
-  if (confidence >= HIGH) return "high";
-  if (confidence >= PREFILL) return "medium";
-  return "low";
+const WEAKEST_FIRST: readonly Band[] = ["low", "medium", "high"];
+
+export function weakestBand(...bands: (Band | undefined)[]): Band | undefined {
+  return WEAKEST_FIRST.find((band) => bands.includes(band));
 }
 
 export const BAND_LABEL: Record<Band, string> = {

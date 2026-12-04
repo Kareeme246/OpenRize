@@ -34,6 +34,7 @@ Arbiter and confidence:
 - Until `COLD_START_OUTCOMES` (50) outcomes exist there is no curve and confidence is capped at `COLD_START_CAP` (0.90), below the default auto-accept threshold (95%).
 - An auto-approved suggestion nobody corrected within `AUTO_TRUSTED_AFTER_MS` (24 h) counts as accepted, otherwise calibration would only hear about the wrong auto-approvals.
 - `persist` saves suggestions and applies them in one transaction: unset fields prefill at `PREFILL_THRESHOLD`, only a template description is replaced, and the entry auto-approves only if auto-accept is on, every wanted field clears the threshold, and the user has not set a category or project.
+- Every confidence Rust sends carries its band (`Band::of` in `src-tauri/core/src/ai/mod.rs`): `high` from `HIGH_THRESHOLD`, `medium` from `PREFILL_THRESHOLD`, otherwise `low`. Entries carry `categoryBand` and `projectBand`, suggestions carry `band`, so the UI labels and flags entries by the rule that prefilled them and holds no thresholds of its own; an entry needs the user when its weakest band is `low`.
 
 Jobs and retraining:
 
@@ -54,6 +55,7 @@ Jobs and retraining:
 - `src-tauri/core/src/ai/arbiter.rs` - module docs
 - `src-tauri/core/src/ai/calibration.rs` - module docs
 - `src-tauri/core/src/ai/mod.rs` - `COLD_START_OUTCOMES`
+- `src-tauri/core/src/ai/mod.rs` - `Band`
 - `src-tauri/core/src/ai/prompt.rs` - `PROMPT_VERSION`
 - `src-tauri/core/src/ai/rules.rs` - module docs
 - `src-tauri/core/src/ai/store.rs` - `AUTO_TRUSTED_AFTER_MS`

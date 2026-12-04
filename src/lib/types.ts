@@ -264,10 +264,14 @@ export interface TimeEntry {
 
 export type ClassifyState = "queued" | "running" | "done" | "failed";
 
+export type Band = "high" | "medium" | "low";
+
 export interface EntryAi {
   state?: ClassifyState;
   categoryConfidence?: number;
   projectConfidence?: number;
+  categoryBand?: Band;
+  projectBand?: Band;
 }
 
 export type SuggestionField = "category" | "project";
@@ -295,6 +299,7 @@ export interface FieldSuggestion {
   field: SuggestionField;
   valueId?: string;
   confidence: number;
+  band: Band;
   rationale: string;
   signals: Signal[];
   dominant?: Dominant;

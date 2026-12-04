@@ -11,13 +11,13 @@ import {
   BAND_FILL,
   BAND_LABEL,
   BAND_TONE,
-  band,
   METER_SEGMENTS,
   percent,
 } from "../lib/confidence";
 import { entryEnd, isTyping, LOCKED_HINT } from "../lib/entries";
 import { PLATFORM, type Platform, shortcutLabel } from "../lib/platform";
 import type {
+  Band,
   Category,
   EntryDetail,
   EntryEvent,
@@ -1031,10 +1031,10 @@ function ConfidenceSummary({ suggestion }: { suggestion: FieldSuggestion }) {
   if (suggestion.engine === "rules") {
     return <span className="font-medium text-[11px] text-accent">Rule ✓</span>;
   }
-  const level = band(suggestion.confidence);
+  const level = suggestion.band;
   return (
     <>
-      <Meter confidence={suggestion.confidence} />
+      <Meter confidence={suggestion.confidence} level={level} />
       <span
         className={`font-medium text-[11px] tabular-nums ${BAND_TONE[level]}`}
       >
@@ -1044,8 +1044,7 @@ function ConfidenceSummary({ suggestion }: { suggestion: FieldSuggestion }) {
   );
 }
 
-function Meter({ confidence }: { confidence: number }) {
-  const level = band(confidence);
+function Meter({ confidence, level }: { confidence: number; level: Band }) {
   const filled = Math.round(confidence * METER_SEGMENTS);
   return (
     <span className="flex gap-0.5" aria-hidden="true">

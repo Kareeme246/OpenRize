@@ -40,7 +40,6 @@ import {
   isTyping,
 } from "../lib/entries";
 import { formatDuration } from "../lib/format";
-import { mergeCandidates as mergeCandidatesFor } from "../lib/merge";
 import { formatTargetHours, targetMsFor } from "../lib/settings";
 import type {
   ActivitySegment,
@@ -443,12 +442,6 @@ export function Calendar({ route, navigate }: CalendarProps) {
         })()
       : undefined;
 
-  const mergeCandidates = useMemo(() => {
-    if (!review.detail) return undefined;
-    const current = review.detail.entry;
-    return mergeCandidatesFor(entries, current, entryEnd(current, now));
-  }, [entries, review.detail, now]);
-
   const targetMs = targetMsFor(settings, scale, daysInRange);
   const title =
     scale === "day"
@@ -581,7 +574,7 @@ export function Calendar({ route, navigate }: CalendarProps) {
               categories={catalog.categories}
               projects={catalog.projects}
               reviewPosition={reviewPosition}
-              mergeCandidates={mergeCandidates}
+              mergeCandidates={review.detail?.merge}
               onAccept={(id) => void accept(id)}
               onReject={(id) => void reject(id)}
               onManageCategories={() => navigate({ name: "categories" })}

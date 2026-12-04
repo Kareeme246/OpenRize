@@ -7,8 +7,8 @@ use serde::Serialize;
 use crate::capture::WindowSample;
 use crate::models::{
     AppContribution, AppRecord, Category, CategoryRemoval, Client, EntryDetail, EntryEvent,
-    NewCategory, NewClient, NewProject, NewTimeEntry, Project, TimeEntry, TitleItem,
-    UpdateCategory, UpdateClient, UpdateProject, UpdateTimeEntry,
+    MergeCandidates, NewCategory, NewClient, NewProject, NewTimeEntry, Project, TimeEntry,
+    TitleItem, UpdateCategory, UpdateClient, UpdateProject, UpdateTimeEntry,
 };
 use crate::timers::now_epoch_ms;
 
@@ -226,6 +226,8 @@ pub use deletions::{CategoryPreview, DeletionPreview};
 mod history;
 mod redact;
 pub use redact::{redact_private_detail, scrub_wal};
+#[cfg(test)]
+mod merge_candidates;
 #[cfg(test)]
 mod merge_regressions;
 #[cfg(test)]
@@ -1701,6 +1703,7 @@ impl ActivityStore {
             &suggestions,
         )?;
         let job = crate::ai::store::job_for(&self.conn, id)?;
+        let merge = self.merge_candidates(&entry)?;
 
         Ok(EntryDetail {
             entry,
@@ -1711,7 +1714,51 @@ impl ActivityStore {
             suggestions,
             rule_suggestion,
             job,
+            merge,
         })
+    }
+
+    pub fn merge_candidates(&self, entry: &TimeEntry) -> Result<MergeCandidates, String> {
+        let mut candidates = MergeCandidates {
+            max_gap_ms: MERGE_GAP_MS,
+            ..MergeCandidates::default()
+        };
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT id, started_at, ended_at, description, category_id, project_id, status, approved_by, source, billable, invoice_id, created_at, updated_at, deleted_at, description_origin
+                 FROM time_entries
+                 WHERE deleted_at IS NULL AND id <> ?1 AND ended_at >= ?2 AND started_at <= ?3
+                 ORDER BY started_at ASC, ended_at ASC, id ASC;",
+            )
+            .map_err(|e| e.to_string())?;
+        let others = stmt
+            .query_map(
+                params![
+                    entry.id,
+                    entry.started_at.saturating_sub(MERGE_GAP_MS) as i64,
+                    entry.ended_at.saturating_add(MERGE_GAP_MS) as i64
+                ],
+                time_entry_from_row,
+            )
+            .map_err(|e| e.to_string())?;
+        let key = |e: &TimeEntry| (e.started_at, e.ended_at, e.id.clone());
+        for other in others {
+            let other = other.map_err(|e| e.to_string())?;
+            let Some(gap) = merge_gap(entry, &other) else {
+                continue;
+            };
+            let (side, side_gap) = if key(&other) < key(entry) {
+                (&mut candidates.prev, &mut candidates.prev_gap_ms)
+            } else {
+                (&mut candidates.next, &mut candidates.next_gap_ms)
+            };
+            if side_gap.is_none_or(|closest| gap < closest) {
+                *side = Some(other);
+                *side_gap = Some(gap);
+            }
+        }
+        Ok(candidates)
     }
 
     pub fn update_time_entry(

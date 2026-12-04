@@ -363,6 +363,22 @@ pub struct EntryDetail {
     pub rule_suggestion: Option<RuleSuggestion>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub job: Option<ClassifyJob>,
+    #[serde(default)]
+    pub merge: MergeCandidates,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeCandidates {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prev: Option<TimeEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prev_gap_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<TimeEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_gap_ms: Option<u64>,
+    pub max_gap_ms: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

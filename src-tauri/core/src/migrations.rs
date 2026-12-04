@@ -1,6 +1,6 @@
 use rusqlite::{params, Connection, Result};
 
-pub const SCHEMA_VERSION: i32 = 16;
+pub const SCHEMA_VERSION: i32 = 17;
 
 pub fn run_migrations(conn: &mut Connection) -> Result<()> {
     let current_version: i32 = conn.query_row("PRAGMA user_version;", [], |row| row.get(0))?;
@@ -477,6 +477,15 @@ pub fn run_migrations(conn: &mut Connection) -> Result<()> {
         let tx = conn.transaction()?;
         tx.execute_batch(STRIP_URLS_V16)?;
         tx.execute("PRAGMA user_version = 16;", [])?;
+        tx.commit()?;
+    }
+
+    if current_version < 17 {
+        let tx = conn.transaction()?;
+        if table_has_column(&tx, "timers", "accumulated_ms")? {
+            tx.execute_batch("ALTER TABLE timers DROP COLUMN accumulated_ms;")?;
+        }
+        tx.execute("PRAGMA user_version = 17;", [])?;
         tx.commit()?;
     }
 
@@ -2309,5 +2318,77 @@ mod strip_urls_tests {
              INSERT INTO segments_fts(segments_fts) VALUES('integrity-check');",
         )
         .unwrap();
+    }
+}
+
+#[cfg(test)]
+mod retired_timer_total_tests {
+    use super::*;
+
+    fn v16_database() -> Connection {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run_migrations(&mut conn).unwrap();
+        conn.execute_batch(
+            "ALTER TABLE timers ADD COLUMN accumulated_ms INTEGER NOT NULL DEFAULT 0;
+             INSERT INTO timers (id, label, accumulated_ms, started_at, created_at, ordinal, tag)
+               VALUES ('t1', 'Writing', 0, NULL, 1000, 0, 'Book'),
+                      ('t2', 'Running', 0, 90000, 2000, 1, NULL);
+             INSERT INTO timer_segments (timer_id, started_at, ended_at)
+               VALUES ('t1', 1000, 61000), ('t1', 70000, 75000), ('t2', 2000, 3000);
+             PRAGMA user_version = 16;",
+        )
+        .unwrap();
+        conn
+    }
+
+    type Stored = (String, String, Option<i64>, i64, i64, Option<String>, i64);
+
+    fn timers(conn: &Connection) -> Vec<Stored> {
+        conn.prepare(
+            "SELECT id, label, started_at, created_at, ordinal, tag,
+               (SELECT SUM(ended_at - started_at) FROM timer_segments WHERE timer_id = timers.id)
+             FROM timers ORDER BY id",
+        )
+        .unwrap()
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+                row.get(5)?,
+                row.get(6)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<_>>()
+        .unwrap()
+    }
+
+    #[test]
+    fn v17_drops_the_retired_timer_total_and_keeps_every_timer() {
+        let mut conn = v16_database();
+        let before = timers(&conn);
+        run_migrations(&mut conn).unwrap();
+
+        let version: i32 = conn
+            .query_row("PRAGMA user_version;", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, SCHEMA_VERSION);
+        assert!(!table_has_column(&conn, "timers", "accumulated_ms").unwrap());
+        assert_eq!(timers(&conn), before);
+        assert_eq!(before[0].6, 65_000);
+
+        let changes = conn.total_changes();
+        run_migrations(&mut conn).unwrap();
+        assert_eq!(conn.total_changes(), changes);
+    }
+
+    #[test]
+    fn a_fresh_database_has_no_retired_timer_total() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        run_migrations(&mut conn).unwrap();
+        assert!(!table_has_column(&conn, "timers", "accumulated_ms").unwrap());
     }
 }

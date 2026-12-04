@@ -23,7 +23,7 @@ The schema has evolved through numbered versions (`SCHEMA_VERSION`, tracked in `
 - v10 (`REMOVE_AGENTS_V10`) deletes `source = 'agent'` time outright, with its dependent rows and job tables. Draft invoice lines that billed that time become `manual` lines with the same amounts; issued invoices are untouched.
 - v13 adds a timer group as a plain `group_name` column: a group is just the timers sharing the name, so there is no groups table.
 - v15 renames that column to `tag` (the same name on each timer) and adds `timer_sections` with `section_id` on timers. Section timers keep the one global `ordinal`, so each section reads in that order.
-- `timers.accumulated_ms` is retired since v12. A timer's total is the sum of its `timer_segments` (`TIMER_SELECT` in `timers.rs`), and only the v11 step still reads the column, to carry an old total into `timer_segments`. The column is `NOT NULL` with no default, so `TimerStore::create_at` writes `0` into it for every new timer. It is still written, not dropped, only because no migration has dropped it yet (https://github.com/Kareeme246/OpenRize/issues/184).
+- v17 drops `timers.accumulated_ms`, retired since v12. A timer's total is the sum of its `timer_segments` (`TIMER_SELECT` in `timers.rs`). The v11 step is the only one that reads the column, to carry an old total into `timer_segments`; it runs before v17, so old databases still upgrade, and a fresh database gets the column from `TIMERS_V11` and loses it again at v17.
 
 ## Consequences
 
@@ -31,7 +31,7 @@ The schema has evolved through numbered versions (`SCHEMA_VERSION`, tracked in `
 - Migrations must not change what an issued invoice says, and must keep a draft's line amounts when they reshape the time behind them.
 - Removing time from the database means a hard delete, or the entry builder will treat the span as still covered.
 - Timer grouping is a column (`tag`), not a table; linked timers are found by the shared name.
-- Dropping `accumulated_ms` takes a new migration step (`ALTER TABLE timers DROP COLUMN`, as v15 does for `group_name`) in the same change that removes it from the `INSERT` in `TimerStore::create_at` and from the test fixtures. Removing only the `0` from the insert fails the `NOT NULL` constraint on every new timer; dropping only the column fails every insert with "no such column". Old databases still upgrade, because the v11 step that reads the column runs before any later step.
+- A step that reads a column a later step drops keeps working only while it runs first: the v11 step must stay before v17. A test fixture that rebuilds a schema older than v17 adds `accumulated_ms` back.
 
 ## Source
 
@@ -40,4 +40,4 @@ The schema has evolved through numbered versions (`SCHEMA_VERSION`, tracked in `
 - `src-tauri/core/src/migrations.rs` - `REMOVE_AGENTS_V10`
 - `src-tauri/core/src/migrations.rs` - `INVOICE_DOCUMENTS_V5`
 - `src-tauri/core/src/migrations.rs` - `INVOICE_FROM_V6`
-- `src-tauri/core/src/timers.rs` - `TimerStore::create_at` (`accumulated_ms`)
+- `src-tauri/core/src/migrations.rs` - `run_migrations` (v17 step)

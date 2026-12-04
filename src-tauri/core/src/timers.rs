@@ -154,9 +154,8 @@ impl TimerStore {
             .unwrap_or(0);
         self.conn
             .execute(
-                // See docs/adr/0032-schema-migrations.md
-                "INSERT INTO timers (id, label, accumulated_ms, started_at, created_at, ordinal)
-                 VALUES (?1, ?2, 0, NULL, ?3, ?4)",
+                "INSERT INTO timers (id, label, started_at, created_at, ordinal)
+                 VALUES (?1, ?2, NULL, ?3, ?4)",
                 params![id, label, now as i64, next_ordinal],
             )
             .map_err(|error| error.to_string())?;
@@ -1038,6 +1037,7 @@ mod tests {
                 "DROP TABLE timer_sections;
                  ALTER TABLE timers DROP COLUMN section_id;
                  ALTER TABLE timers RENAME COLUMN tag TO group_name;
+                 ALTER TABLE timers ADD COLUMN accumulated_ms INTEGER NOT NULL DEFAULT 0;
                  INSERT INTO timers (id, label, accumulated_ms, started_at, created_at, ordinal, group_name)
                    VALUES ('t1', 'Email', 0, NULL, 1, 0, 'Admin'),
                           ('t2', 'Standup', 0, NULL, 2, 1, 'Admin'),
@@ -1543,6 +1543,7 @@ mod tests {
                duration_ms INTEGER NOT NULL,
                recorded_at INTEGER NOT NULL
              );
+             ALTER TABLE timers ADD COLUMN accumulated_ms INTEGER NOT NULL DEFAULT 0;
              INSERT INTO timers (id, label, accumulated_ms, started_at, created_at, ordinal) VALUES ('t1', 'Paused', 0, NULL, 1700000000000, 0);
              INSERT INTO timers (id, label, accumulated_ms, started_at, created_at, ordinal) VALUES ('t2', 'Running', 0, 1700000500000, 1700000000000, 1);
              INSERT INTO timers (id, label, accumulated_ms, started_at, created_at, ordinal) VALUES ('t3', 'Empty', 0, NULL, 1700000000000, 2);

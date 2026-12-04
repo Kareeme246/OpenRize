@@ -249,6 +249,10 @@ signed, so SmartScreen warns the first time you run it. It also puts `rize` on y
 terminal). Without the release signing key, `pnpm tauri build` skips the updater artifacts, so source
 builds don't update themselves - pull and rebuild to update.
 
+`.claude/skills` is a git symlink, which a default Windows clone checks out as a plain text file that hides
+the repo's agent skills. Enable Developer Mode and clone with `git -c core.symlinks=true clone ...`, or delete
+that file and run `mklink /D .claude\skills ..\.agents\skills`.
+
 ## Contributing
 
 Contributions are welcome - issues, focused PRs, or opinions about the roadmap.

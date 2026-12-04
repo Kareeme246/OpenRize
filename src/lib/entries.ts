@@ -1,5 +1,5 @@
-import { entryConfidence, PREFILL } from "./confidence";
-import type { Category, TimeEntry } from "./types";
+import { entryConfidence, weakestBand } from "./confidence.ts";
+import type { Band, Category, TimeEntry } from "./types";
 
 export type BlockState =
   | "building"
@@ -16,12 +16,13 @@ export function blockState(entry: TimeEntry): BlockState {
     return "processing";
   }
   if (entry.status === "building") return "building";
-  const confidence = confidenceOf(entry);
-  if (job === "failed" && confidence === undefined) return "failed";
-  if (!entry.categoryId || (confidence !== undefined && confidence < PREFILL)) {
-    return "needsYou";
-  }
+  if (job === "failed" && confidenceOf(entry) === undefined) return "failed";
+  if (!entry.categoryId || bandOf(entry) === "low") return "needsYou";
   return "pending";
+}
+
+export function bandOf(entry: TimeEntry): Band | undefined {
+  return weakestBand(entry.ai?.categoryBand, entry.ai?.projectBand);
 }
 
 export function confidenceOf(entry: TimeEntry): number | undefined {

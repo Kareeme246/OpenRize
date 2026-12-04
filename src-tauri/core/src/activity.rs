@@ -3713,6 +3713,20 @@ mod tests {
     }
 
     #[test]
+    fn entries_and_suggestions_carry_the_band_of_their_confidence() {
+        let mut store = store();
+        let id = suggested_entry(&mut store, 0, "coding", "github.com");
+        let ai = live_entries(&store)[0].ai.clone().unwrap();
+        assert_eq!(ai.category_confidence, Some(0.7));
+        assert_eq!(ai.category_band, Some(crate::ai::Band::Medium));
+        assert_eq!(ai.project_band, None);
+        let detail = store.get_entry_detail(&id).unwrap();
+        assert_eq!(detail.suggestions[0].band, crate::ai::Band::Medium);
+        let sent = serde_json::to_value(&detail.suggestions[0]).unwrap();
+        assert_eq!(sent["band"], "medium");
+    }
+
+    #[test]
     fn reject_clears_the_prefilled_category_and_records_it() {
         let mut store = store();
         let id = suggested_entry(&mut store, 0, "coding", "github.com");

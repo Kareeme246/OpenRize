@@ -1,7 +1,12 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Tooltip } from "../../components/Tooltip";
-import { BAND_LABEL, BAND_TONE, band, percent } from "../../lib/confidence";
-import { type BlockState, blockState, confidenceOf } from "../../lib/entries";
+import { BAND_LABEL, BAND_TONE, percent } from "../../lib/confidence";
+import {
+  type BlockState,
+  bandOf,
+  blockState,
+  confidenceOf,
+} from "../../lib/entries";
 import { formatDuration, formatTime } from "../../lib/format";
 import type { Category, Project, TimeEntry } from "../../lib/types";
 
@@ -241,6 +246,7 @@ export function EntryBlock({
 }: EntryBlockProps) {
   const state: BlockState = recording ? "building" : blockState(entry);
   const confidence = confidenceOf(entry);
+  const band = bandOf(entry);
   const density = densityFor(height);
   const end =
     state === "building"
@@ -286,8 +292,8 @@ export function EntryBlock({
           {confidence !== undefined && ` · ${percent(confidence)}`}
         </span>
       )}
-      {state === "pending" && confidence !== undefined && (
-        <span className={`tabular-nums ${BAND_TONE[band(confidence)]}`}>
+      {state === "pending" && confidence !== undefined && band && (
+        <span className={`tabular-nums ${BAND_TONE[band]}`}>
           {percent(confidence)}
         </span>
       )}

@@ -7,7 +7,7 @@ use super::arbiter::{Decision, Label};
 use super::calibration::Calibrator;
 use super::knn::{self, Labeled};
 use super::rules::Rule;
-use super::{Field, FIELD_CATEGORY, FIELD_PROJECT};
+use super::{Band, Field, FIELD_CATEGORY, FIELD_PROJECT};
 use crate::err;
 use crate::models::{
     Alternative, ClassifyJob, Dominant, EntryAi, FieldSuggestion, RuleSuggestion, Signal,
@@ -328,12 +328,14 @@ pub fn latest_suggestions(conn: &Connection, entry_id: &str) -> Result<Vec<Field
                 .get::<_, Option<String>>(7)?
                 .and_then(|json| serde_json::from_str(&json).ok())
                 .unwrap_or_default();
+            let confidence: f64 = row.get(4)?;
             Ok(FieldSuggestion {
                 id: row.get(0)?,
                 entry_id: row.get(1)?,
                 field: row.get(2)?,
                 value_id: row.get(3)?,
-                confidence: row.get(4)?,
+                confidence,
+                band: Band::of(confidence),
                 signals: signals.items,
                 dominant: signals.dominant,
                 rationale: row.get::<_, Option<String>>(6)?.unwrap_or_default(),
@@ -370,11 +372,7 @@ pub fn summaries(conn: &Connection, start: u64, end: u64) -> Result<HashMap<Stri
         .query_map(params![start as i64, end as i64], |row| {
             Ok((
                 row.get::<_, String>(0)?,
-                EntryAi {
-                    state: row.get(1)?,
-                    category_confidence: row.get(2)?,
-                    project_confidence: row.get(3)?,
-                },
+                EntryAi::new(row.get(1)?, row.get(2)?, row.get(3)?),
             ))
         })
         .map_err(err)?;

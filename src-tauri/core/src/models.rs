@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::ai::Band;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivitySegment {
@@ -278,6 +280,26 @@ pub struct EntryAi {
     pub category_confidence: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project_confidence: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category_band: Option<Band>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_band: Option<Band>,
+}
+
+impl EntryAi {
+    pub fn new(
+        state: Option<String>,
+        category_confidence: Option<f64>,
+        project_confidence: Option<f64>,
+    ) -> Self {
+        Self {
+            state,
+            category_confidence,
+            project_confidence,
+            category_band: category_confidence.map(Band::of),
+            project_band: project_confidence.map(Band::of),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -398,6 +420,7 @@ pub struct FieldSuggestion {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_id: Option<String>,
     pub confidence: f64,
+    pub band: Band,
     pub rationale: String,
     pub signals: Vec<Signal>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -26,7 +26,7 @@ import { useSettings } from "../hooks/useSettings";
 import { useTauriEvent } from "../hooks/useTauriEvent";
 import * as api from "../lib/api";
 import { describeError } from "../lib/api";
-import { BAND_TONE, band, percent } from "../lib/confidence";
+import { BAND_TONE, percent } from "../lib/confidence";
 import {
   localDateString,
   parseLocalDate,
@@ -51,6 +51,7 @@ import { formatDuration, formatTime, plural } from "../lib/format";
 import { hasPrimaryModifier, shortcutLabel } from "../lib/platform";
 import { formatTargetHours, targetMsFor } from "../lib/settings";
 import type {
+  Band,
   CalendarScale,
   Category,
   Project,
@@ -1019,11 +1020,11 @@ interface TimesheetRowProps {
   onDelete: () => void;
 }
 
-function Confidence({ value }: { value?: number }) {
-  if (value === undefined) return null;
+function Confidence({ value, band }: { value?: number; band?: Band }) {
+  if (value === undefined || band === undefined) return null;
   return (
     <span
-      className={`shrink-0 font-mono text-[10.5px] tabular-nums ${BAND_TONE[band(value)]}`}
+      className={`shrink-0 font-mono text-[10.5px] tabular-nums ${BAND_TONE[band]}`}
     >
       {percent(value)}
     </span>
@@ -1036,6 +1037,7 @@ function ChipSelect({
   color,
   placeholder,
   confidence,
+  band,
   disabled,
   options,
   onChange,
@@ -1045,6 +1047,7 @@ function ChipSelect({
   color?: string;
   placeholder: string;
   confidence?: number;
+  band?: Band;
   disabled?: boolean;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
@@ -1066,7 +1069,7 @@ function ChipSelect({
         options={allOptions}
         variant="inline"
       />
-      <Confidence value={confidence} />
+      <Confidence value={confidence} band={band} />
     </span>
   );
 }
@@ -1210,6 +1213,7 @@ function TimesheetRow({
             color={project?.color}
             placeholder="No project"
             confidence={unconfirmed ? entry.ai?.projectConfidence : undefined}
+            band={unconfirmed ? entry.ai?.projectBand : undefined}
             disabled={isApproved}
             options={projectOptions}
             onChange={(projectId) => onUpdate({ projectId })}
@@ -1224,6 +1228,7 @@ function TimesheetRow({
           color={category?.color}
           placeholder="Choose…"
           confidence={unconfirmed ? entry.ai?.categoryConfidence : undefined}
+          band={unconfirmed ? entry.ai?.categoryBand : undefined}
           disabled={isApproved}
           options={categoryOptions}
           onChange={(categoryId) => onUpdate({ categoryId })}

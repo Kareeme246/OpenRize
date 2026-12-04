@@ -243,9 +243,7 @@ function removeDir(path) {
 
 function identifierDirs(identifier) {
   if (!IDENTIFIER_RE.test(identifier)) die(`refusing to touch data for identifier ${identifier}`);
-  const dirs = [];
-  if (process.env.APPDATA) dirs.push(join(process.env.APPDATA, identifier));
-  if (process.env.LOCALAPPDATA) dirs.push(join(process.env.LOCALAPPDATA, identifier));
+  const dirs = process.env.LOCALAPPDATA ? [join(process.env.LOCALAPPDATA, identifier)] : [];
   return dirs.filter((dir) => basename(dir) === identifier);
 }
 
@@ -678,7 +676,7 @@ async function startSession() {
   child.unref();
   closeSync(log);
 
-  const [, localData] = identifierDirs(identifier);
+  const [localData] = identifierDirs(identifier);
   const meta = {
     id,
     port,

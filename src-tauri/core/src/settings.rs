@@ -121,10 +121,6 @@ pub const DEFAULT_WEEKLY_TARGET_HOURS: u16 = 40;
 pub const MAX_WEEKLY_TARGET_HOURS: u16 = 168;
 
 pub const MAX_SWATCHES: usize = 20;
-const DEFAULT_SWATCHES: [&str; 10] = [
-    "#75a4e5", "#56c2b1", "#52b788", "#df84b5", "#e4817d", "#9aa6b4", "#bfa181", "#707bf0",
-    "#66b1df", "#9b87df",
-];
 
 fn normalize_swatch(value: &str) -> Option<String> {
     let trimmed = value.trim();
@@ -137,10 +133,7 @@ fn normalize_swatch(value: &str) -> Option<String> {
 }
 
 fn default_swatches() -> Vec<String> {
-    DEFAULT_SWATCHES
-        .iter()
-        .map(|swatch| (*swatch).to_string())
-        .collect()
+    crate::palette::PALETTE.clone()
 }
 
 pub const DEFAULT_TRACKING_START: &str = "07:00";
@@ -1489,7 +1482,10 @@ mod tests {
         assert_eq!(Settings::default().swatches, default_swatches());
 
         let mut store = SettingsStore::load(&dir).unwrap();
-        assert_eq!(store.snapshot().swatches.len(), DEFAULT_SWATCHES.len());
+        assert_eq!(
+            store.snapshot().swatches.len(),
+            crate::palette::PALETTE.len()
+        );
 
         let filled: Vec<String> = (0..25).map(|index| format!("#0000{index:02x}")).collect();
         let saved = store

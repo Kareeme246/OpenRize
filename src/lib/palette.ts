@@ -1,15 +1,6 @@
-export const PALETTE = [
-  "#75a4e5",
-  "#56c2b1",
-  "#52b788",
-  "#df84b5",
-  "#e4817d",
-  "#9aa6b4",
-  "#bfa181",
-  "#707bf0",
-  "#66b1df",
-  "#9b87df",
-];
+import palette from "./palette.json" with { type: "json" };
+
+export const PALETTE: readonly string[] = palette;
 
 export const DEFAULT_SWATCHES: readonly string[] = [...PALETTE];
 

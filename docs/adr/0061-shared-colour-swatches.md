@@ -11,6 +11,7 @@ Projects and categories each stored their own `#RRGGBB` string, but both sheets 
 ## Decision
 
 - `Settings.swatches` holds one ordered set of hex colours, shared by `ProjectSheet` and `CategorySheet` through `src/components/SwatchPicker.tsx`. It seeds with the ten `PALETTE` colours, so an untouched install looks exactly as it did before.
+- The ten colours have one home, `src/lib/palette.json`. `PALETTE` in `src/lib/palette.ts` imports it, and `openrize_core::palette::PALETTE` includes it at compile time for the default `Settings.swatches`, the colours of projects made by CSV import, and the colour `rize projects add` and `rize categories add` pick when no `--color` is given.
 - The set holds at most 20. Adding appends; when the set is full the oldest colour is dropped (`withSwatch` in `src/lib/swatches.ts`, `Settings::normalized` in `src-tauri/core/src/settings.rs`).
 - New colours come from an in-app popover: a saturation/brightness pad, a hue slider, a `#RRGGBB` field, and an advisory contrast readout against the dark and light panel backgrounds. It never blocks, rewrites or warns with colour alone, and no system colour panel is involved. Colours carry no names; the label is the hex.
 - Reset writes the ten defaults back to the set. It never touches `projects.color` or `categories.color`, so nothing already coloured is repainted.
@@ -24,6 +25,8 @@ Projects and categories each stored their own `#RRGGBB` string, but both sheets 
 
 ## Source
 
+- `src/lib/palette.json`
+- `src-tauri/core/src/palette.rs`
 - `src/components/SwatchPicker.tsx`
 - `src/lib/swatches.ts`
 - `src-tauri/core/src/settings.rs` - `Settings::normalized`

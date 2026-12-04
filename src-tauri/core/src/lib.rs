@@ -8,6 +8,7 @@ pub mod entry_builder;
 pub mod ipc;
 pub mod migrations;
 pub mod models;
+pub mod palette;
 pub mod paths;
 pub mod private_fs;
 pub mod projects;

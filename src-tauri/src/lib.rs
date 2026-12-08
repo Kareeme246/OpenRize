@@ -6,6 +6,7 @@ mod ax;
 mod breaks;
 mod caption;
 mod capture;
+mod chat;
 mod cli_install;
 mod commands;
 mod dev_tools;
@@ -133,6 +134,7 @@ pub fn run() {
             if let Err(error) = commands::sweep_retention(app.handle()) {
                 eprintln!("retention sweep failed: {error}");
             }
+            app.manage(rpc::DataDir(dir.clone()));
             rpc::serve(app.handle().clone(), dir);
             if let Some(bounds) = handoff.as_ref().and_then(|handoff| handoff.window) {
                 accounts::restore_window(app.handle(), bounds);
@@ -280,6 +282,10 @@ pub fn run() {
             commands::list_apps,
             commands::update_app,
             commands::ai_status,
+            chat::ai_chat_send,
+            chat::ai_chat_check,
+            chat::ai_chat_apply,
+            chat::ai_chat_undo,
             commands::retry_classification,
             commands::resolve_rule_suggestion,
             commands::ai_metrics,

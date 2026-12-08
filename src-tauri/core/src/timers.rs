@@ -569,7 +569,10 @@ impl TimerStore {
     pub fn discard_run(&mut self, id: &str, started_at: u64) -> Result<Vec<Timer>, String> {
         let timer = self.find(id)?;
         if timer.started_at != Some(started_at) {
-            return Err(format!("{} has changed since, so it was left as it is", timer.label));
+            return Err(format!(
+                "{} has changed since, so it was left as it is",
+                timer.label
+            ));
         }
         self.conn
             .execute(
@@ -588,7 +591,10 @@ impl TimerStore {
             .find(|segment| segment.id == segment_id)
             .ok_or_else(|| unknown_segment(segment_id))?;
         if timer.is_running() {
-            return Err(format!("{} is running again, so it was left as it is", timer.label));
+            return Err(format!(
+                "{} is running again, so it was left as it is",
+                timer.label
+            ));
         }
         let tx = self.conn.transaction().map_err(|error| error.to_string())?;
         tx.execute(

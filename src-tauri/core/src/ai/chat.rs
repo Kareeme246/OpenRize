@@ -8,16 +8,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::prompt::{first_json_object, strip_think, Field};
-pub use crate::activity::Taken;
 use crate::activity::ActivityStore;
-use crate::timers::Timer;
+pub use crate::activity::Taken;
 use crate::models::NewTimeEntry;
 use crate::protocol::Operation;
 use crate::rpc::{matching, Matching};
+use crate::timers::Timer;
 use when::{Point, Reading, HOUR, MINUTE};
 
 // See docs/adr/0062-ai-chat-commands.md
-pub const CHAT_PROMPT_VERSION: u32 = 1;
+pub const CHAT_PROMPT_VERSION: u32 = 2;
 pub const MAX_TURNS: usize = 3;
 pub const MAX_MESSAGE_CHARS: usize = 500;
 
@@ -150,7 +150,8 @@ pub fn prompt(text: &str, attempts: &[Attempt]) -> ModelPrompt {
 }
 
 pub fn fields() -> Vec<Field> {
-    let copied = |what: &str| format!("{what}, copied word for word from the message, or empty.");
+    let copied =
+        |what: &str| format!("{what}, copied word for word from the message, or an empty string.");
     vec![
         Field {
             name: "command",
@@ -159,27 +160,31 @@ pub fn fields() -> Vec<Field> {
         },
         Field {
             name: "timer",
-            description: copied("The stopwatch's name"),
+            description: copied("Only for timers start and timers pause: the stopwatch's name"),
             choices: None,
         },
         Field {
             name: "project",
-            description: copied("The project's name"),
+            description: copied("Only for entries add: the project's name"),
             choices: None,
         },
         Field {
             name: "for",
-            description: copied("How long, such as \"40 minutes\""),
+            description: copied("Only for entries add: how long, such as \"40 minutes\""),
             choices: None,
         },
         Field {
             name: "when",
-            description: copied("The day and time, such as \"yesterday afternoon\""),
+            description: copied(
+                "Only for entries add: the day and time, such as \"yesterday afternoon\"",
+            ),
             choices: None,
         },
         Field {
             name: "description",
-            description: copied("The work done, such as \"fixing the share sheet\""),
+            description: copied(
+                "Only for entries add: the work done, such as \"fixing the share sheet\"",
+            ),
             choices: None,
         },
     ]
@@ -234,6 +239,24 @@ pub fn parse_reply(text: &str) -> Result<Proposal, String> {
     })
 }
 
+pub fn converse(
+    text: &str,
+    mut ask: impl FnMut(&ModelPrompt) -> Result<Proposal, String>,
+) -> Result<Assessed, String> {
+    let mut attempts: Vec<Attempt> = Vec::new();
+    loop {
+        let proposal = ask(&prompt(text, &attempts))?;
+        let assessed = assess(text, &proposal);
+        if assessed.problems.is_empty() || attempts.len() + 1 >= MAX_TURNS {
+            return Ok(assessed);
+        }
+        attempts.push(Attempt {
+            proposal,
+            problems: assessed.problems,
+        });
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Spans {
     pub timer: Option<String>,
@@ -266,6 +289,11 @@ fn normalized(text: &str) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn is_blank(span: &str) -> bool {
+    let span = trimmed(span);
+    span.is_empty() || ["none", "null", "n/a"].contains(&span.to_lowercase().as_str())
 }
 
 fn trimmed(span: &str) -> &str {
@@ -306,20 +334,27 @@ pub fn assess(text: &str, proposal: &Proposal) -> Assessed {
             ),
         });
     }
+    let takes = |name: &str| match verb {
+        Some(Verb::Act(Action::EntriesAdd)) => name != "timer",
+        Some(Verb::Act(_)) => name == "timer",
+        _ => false,
+    };
     let mut kept = |name: &str, value: &str| -> Option<String> {
-        if trimmed(value).is_empty() {
+        if !takes(name) || is_blank(value) {
             return None;
         }
         let found = typed(text, value);
         if found.is_none() {
             problems.push(Problem {
                 error: format!("--{name} {} is not in the message", quote(trimmed(value))),
-                help: format!("copy the words exactly as the message has them, or leave --{name} empty"),
+                help: format!(
+                    "copy the words exactly as the message has them, or leave --{name} empty"
+                ),
             });
         }
         found
     };
-    let mut spans = Spans {
+    let spans = Spans {
         timer: kept("timer", &proposal.timer),
         project: kept("project", &proposal.project),
         length: kept("for", &proposal.length),
@@ -328,7 +363,6 @@ pub fn assess(text: &str, proposal: &Proposal) -> Assessed {
     };
     match verb {
         Some(Verb::Act(Action::EntriesAdd)) => {
-            spans.timer = None;
             if spans.length.is_none() && spans.when.is_none() && problems.is_empty() {
                 problems.push(Problem {
                     error: "entries add needs --for or --when words from the message".to_string(),
@@ -336,19 +370,13 @@ pub fn assess(text: &str, proposal: &Proposal) -> Assessed {
                 });
             }
         }
-        Some(Verb::Act(action)) => {
-            if spans.timer.is_none() && problems.is_empty() {
-                problems.push(Problem {
-                    error: format!("{} needs --timer words from the message", action.command()),
-                    help: "copy the stopwatch's name from the message; if it logs time already spent, answer entries add".to_string(),
-                });
-            }
-            spans.project = None;
-            spans.length = None;
-            spans.when = None;
-            spans.description = None;
+        Some(Verb::Act(action)) if spans.timer.is_none() && problems.is_empty() => {
+            problems.push(Problem {
+                error: format!("{} needs --timer words from the message", action.command()),
+                help: "copy the stopwatch's name from the message; if it logs time already spent, answer entries add".to_string(),
+            });
         }
-        _ => spans = Spans::default(),
+        _ => {}
     }
     Assessed {
         verb,
@@ -441,7 +469,9 @@ fn usual_categories(conn: &Connection) -> Result<BTreeMap<String, String>, Strin
         )
         .map_err(|e| e.to_string())?;
     let rows = statement
-        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
         .map_err(|e| e.to_string())?;
     let mut usual = BTreeMap::new();
     for row in rows {
@@ -591,7 +621,11 @@ pub enum Link {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Plan {
     Card { card: Box<Card> },
     Reply { message: String, link: Option<Link> },
@@ -642,9 +676,7 @@ pub fn plan<Tz: TimeZone>(
     }
     let card = match action {
         Action::EntriesAdd => entry_card(text, &assessed.spans, catalog, now),
-        Action::TimersStart | Action::TimersPause => {
-            timer_card(action, &assessed.spans, catalog)
-        }
+        Action::TimersStart | Action::TimersPause => timer_card(action, &assessed.spans, catalog),
     };
     Plan::Card {
         card: Box::new(check(card, catalog, &now.timezone())),
@@ -659,18 +691,31 @@ fn levenshtein(a: &str, b: &str) -> usize {
         let mut current = vec![i + 1];
         for (j, right) in b.iter().enumerate() {
             let cost = usize::from(left != right);
-            current.push((previous[j] + cost).min(previous[j + 1] + 1).min(current[j] + 1));
+            current.push(
+                (previous[j] + cost)
+                    .min(previous[j + 1] + 1)
+                    .min(current[j] + 1),
+            );
         }
         previous = current;
     }
     previous[b.len()]
 }
 
-fn near_miss<'a>(words: &str, names: impl Iterator<Item = (&'a String, &'a String)>) -> Vec<(String, String)> {
+fn near_miss<'a>(
+    words: &str,
+    names: impl Iterator<Item = (&'a String, &'a String)>,
+) -> Vec<(String, String)> {
     let wanted = words.to_lowercase();
     let limit = (wanted.chars().count() / 4).max(1);
     let scored: Vec<(usize, String, String)> = names
-        .map(|(id, name)| (levenshtein(&wanted, &name.to_lowercase()), id.clone(), name.clone()))
+        .map(|(id, name)| {
+            (
+                levenshtein(&wanted, &name.to_lowercase()),
+                id.clone(),
+                name.clone(),
+            )
+        })
         .filter(|(distance, _, _)| *distance <= limit)
         .collect();
     let best = scored.iter().map(|(distance, _, _)| *distance).min();
@@ -765,7 +810,9 @@ fn entry_card<Tz: TimeZone>(
             }
             Resolved::Missing(close) => {
                 let note = match close.as_slice() {
-                    [(_, name)] => format!("No project called \u{201c}{words}\u{201d}. Did you mean {name}?"),
+                    [(_, name)] => {
+                        format!("No project called \u{201c}{words}\u{201d}. Did you mean {name}?")
+                    }
                     _ => format!("No project called \u{201c}{words}\u{201d}"),
                 };
                 facts.insert(
@@ -790,7 +837,11 @@ fn entry_card<Tz: TimeZone>(
             _ => {
                 facts.insert(
                     Slot::Category,
-                    Fact::needs(None, format!("No category is usual for {} yet", project.name), Vec::new()),
+                    Fact::needs(
+                        None,
+                        format!("No category is usual for {} yet", project.name),
+                        Vec::new(),
+                    ),
                 );
             }
         }
@@ -889,7 +940,9 @@ fn timer_card(action: Action, spans: &Spans, catalog: &Catalog) -> Card {
             ),
             Resolved::Missing(close) => {
                 let note = match close.as_slice() {
-                    [(_, label)] => format!("No stopwatch called \u{201c}{words}\u{201d}. Did you mean {label}?"),
+                    [(_, label)] => format!(
+                        "No stopwatch called \u{201c}{words}\u{201d}. Did you mean {label}?"
+                    ),
                     _ => format!("No stopwatch called \u{201c}{words}\u{201d}"),
                 };
                 Fact::needs(Some(words), note, choices(close))
@@ -976,12 +1029,17 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
     let tz = now.timezone();
     let now_ms = u64::try_from(now.timestamp_millis()).unwrap_or_default();
     let today = now.naive_local().date();
-    let words: Vec<&str> = [spans.length.as_deref(), spans.when.as_deref()]
+    let mut words: Vec<&str> = [spans.length.as_deref(), spans.when.as_deref()]
         .into_iter()
         .flatten()
         .collect();
+    words.dedup_by(|a, b| normalized(a) == normalized(b));
     let joined = words.join(" ");
-    let shown = if joined.is_empty() { None } else { Some(joined.as_str()) };
+    let shown = if joined.is_empty() {
+        None
+    } else {
+        Some(joined.as_str())
+    };
     let reading = if joined.is_empty() {
         Reading::default()
     } else {
@@ -1001,7 +1059,10 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
 
     if reading.conflict {
         result.length = None;
-        result.fact = needs(format!("{} says two different things", quoted(&joined)), Vec::new());
+        result.fact = needs(
+            format!("{} says two different things", quoted(&joined)),
+            Vec::new(),
+        );
         return result;
     }
     let relative = |point: Option<Point>| matches!(point, Some(Point::Now | Point::Ago(_)));
@@ -1032,7 +1093,11 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
         pairs
             .iter()
             .map(|(start, end)| Choice {
-                label: format!("{} \u{2013} {}", clock_text(&tz, *start), clock_text(&tz, *end)),
+                label: format!(
+                    "{} \u{2013} {}",
+                    clock_text(&tz, *start),
+                    clock_text(&tz, *end)
+                ),
                 patch: Draft {
                     started_at: Some(*start),
                     ended_at: Some(*end),
@@ -1057,7 +1122,11 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
         if pairs.len() < 2 {
             return pairs;
         }
-        let past: Vec<(u64, u64)> = pairs.iter().copied().filter(|(_, end)| *end <= now_ms).collect();
+        let past: Vec<(u64, u64)> = pairs
+            .iter()
+            .copied()
+            .filter(|(_, end)| *end <= now_ms)
+            .collect();
         if past.is_empty() {
             pairs
         } else {
@@ -1073,7 +1142,10 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
                 .collect();
             match not_future(pairs).as_slice() {
                 [] => {
-                    result.fact = needs(format!("{} starts after it ends", quoted(&joined)), Vec::new());
+                    result.fact = needs(
+                        format!("{} starts after it ends", quoted(&joined)),
+                        Vec::new(),
+                    );
                     return result;
                 }
                 [(start, end)] => (Some(*start), Some(*end)),
@@ -1105,7 +1177,10 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
             };
             match fitting.as_slice() {
                 [] => {
-                    result.fact = needs(format!("{} starts after it ends", quoted(&joined)), Vec::new());
+                    result.fact = needs(
+                        format!("{} starts after it ends", quoted(&joined)),
+                        Vec::new(),
+                    );
                     return result;
                 }
                 [start] => (Some(*start), end_ms),
@@ -1130,7 +1205,8 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
                 [end] => (start_ms, Some(*end)),
                 _ => {
                     result.start = start_ms;
-                    result.fact = needs(format!("Check the end in {}", quoted(&joined)), Vec::new());
+                    result.fact =
+                        needs(format!("Check the end in {}", quoted(&joined)), Vec::new());
                     return result;
                 }
             }
@@ -1157,7 +1233,10 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
     let source = Fact::from_words(&joined);
     match (start, end, length) {
         (Some(start), Some(end), _) if end <= start => {
-            result.fact = needs(format!("{} starts after it ends", quoted(&joined)), Vec::new());
+            result.fact = needs(
+                format!("{} starts after it ends", quoted(&joined)),
+                Vec::new(),
+            );
         }
         (Some(start), Some(end), Some(length)) if end - start != length => {
             result.start = Some(start);
@@ -1215,7 +1294,9 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
                 let window = at(&tz, day, from * 60)
                     .zip(at(&tz, day, to * 60))
                     .map(|(from, to)| (from, to.min(now_ms)));
-                match window.and_then(|window| first_free(window, length, &catalog.busy).map(|start| (window, start))) {
+                match window.and_then(|window| {
+                    first_free(window, length, &catalog.busy).map(|start| (window, start))
+                }) {
                     Some((_, start)) => {
                         result.start = Some(start);
                         result.end = Some(start + length);
@@ -1233,7 +1314,11 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
                     }
                     None => {
                         result.fact = needs(
-                            format!("No free {} in the {} of that day", length_text(length), part.name()),
+                            format!(
+                                "No free {} in the {} of that day",
+                                length_text(length),
+                                part.name()
+                            ),
                             Vec::new(),
                         );
                     }
@@ -1246,7 +1331,10 @@ fn timing<Tz: TimeZone>(spans: &Spans, catalog: &Catalog, now: &DateTime<Tz>) ->
                 );
             }
             None => {
-                result.fact = needs("When? Nothing in your message says when".to_string(), Vec::new());
+                result.fact = needs(
+                    "When? Nothing in your message says when".to_string(),
+                    Vec::new(),
+                );
             }
         },
         (None, None, None) if reading.part.is_some() || reading.day.is_some() => {
@@ -1392,7 +1480,12 @@ fn quote(value: &str) -> String {
     quoted
 }
 
-fn reference<T>(items: &[T], wanted: &str, id: impl Fn(&T) -> &String, name: impl Fn(&T) -> &String) -> String {
+fn reference<T>(
+    items: &[T],
+    wanted: &str,
+    id: impl Fn(&T) -> &String,
+    name: impl Fn(&T) -> &String,
+) -> String {
     let item = items.iter().find(|item| id(item) == wanted);
     match item {
         Some(item) => match matching(items, name(item), &id, &name) {
@@ -1405,7 +1498,7 @@ fn reference<T>(items: &[T], wanted: &str, id: impl Fn(&T) -> &String, name: imp
 
 fn local_iso<Tz: TimeZone>(tz: &Tz, ms: u64) -> Option<String> {
     let time = tz.timestamp_millis_opt(ms as i64).earliest()?.naive_local();
-    Some(if ms % MINUTE == 0 {
+    Some(if ms.is_multiple_of(MINUTE) {
         time.format("%Y-%m-%dT%H:%M").to_string()
     } else {
         time.format("%Y-%m-%dT%H:%M:%S").to_string()

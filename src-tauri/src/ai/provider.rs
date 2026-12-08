@@ -1,4 +1,5 @@
 use openrize_core::ai::arbiter::Votes;
+use openrize_core::ai::chat::{ModelPrompt, Proposal};
 use openrize_core::ai::prompt::{LlmRequest, PROMPT_VERSION};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,6 +78,8 @@ pub trait Provider: Send {
     ) -> Result<Classified, String>;
 
     fn embed(&mut self, texts: &[String]) -> Result<Vec<Option<Vec<f32>>>, String>;
+
+    fn parse(&mut self, prompt: &ModelPrompt) -> Result<Proposal, String>;
 
     fn start(&mut self) -> Result<(), String> {
         Ok(())

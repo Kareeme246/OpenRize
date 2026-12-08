@@ -153,6 +153,7 @@ impl Worker {
             if self.stop_if_shutting_down() {
                 return;
             }
+            self.serve_chat();
             self.sync_choice();
             self.rebuild_if_due();
             let now = now_epoch_ms();
@@ -165,6 +166,7 @@ impl Worker {
                 if self.app.state::<AiRuntime>().shutting_down() {
                     break;
                 }
+                self.serve_chat();
                 match store::next_due(&self.conn, now_epoch_ms()) {
                     Ok(Some(job)) => self.run_job(job),
                     Ok(None) => break,
@@ -538,6 +540,23 @@ impl Worker {
                 None
             }
         }
+    }
+
+    fn serve_chat(&mut self) {
+        let Some(request) = self.app.state::<AiRuntime>().take_chat() else {
+            return;
+        };
+        self.app.state::<AiRuntime>().set_busy(true);
+        let answer = match self.llm() {
+            Some(provider) => provider.parse(&request.prompt),
+            None => Err("No language model is ready on this device.".to_string()),
+        };
+        self.app.state::<AiRuntime>().set_busy(false);
+        self.report_pids();
+        if let Err(error) = &answer {
+            eprintln!("ai worker: chat: {error}");
+        }
+        let _ = request.reply.send(answer);
     }
 
     fn run_job(&mut self, job: Job) {

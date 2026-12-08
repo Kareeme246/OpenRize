@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use openrize_core::ipc::{self, Endpoint};
-use openrize_core::protocol::Operation;
+use openrize_core::protocol::{Operation, Request, Response};
 use openrize_core::rpc::{self, Live};
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
@@ -11,6 +11,19 @@ use crate::settings::Settings;
 use crate::{activity, commands, AppState};
 
 pub struct StoresLock(#[allow(dead_code)] pub std::fs::File);
+
+pub struct DataDir(pub PathBuf);
+
+pub fn run(app: &AppHandle, operation: Operation) -> Response {
+    let state = app.state::<AppState>();
+    let data_dir = app.state::<DataDir>();
+    rpc::answer(
+        &state,
+        Some(&App(app)),
+        &data_dir.0,
+        Request::new(operation),
+    )
+}
 
 pub fn serve(app: AppHandle, data_dir: PathBuf) {
     let endpoint = match Endpoint::new(&data_dir) {

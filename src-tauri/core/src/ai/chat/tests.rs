@@ -115,8 +115,13 @@ fn the_captains_example_places_the_entry_in_the_first_free_afternoon_stretch() {
     assert_eq!(card.draft.started_at, Some(ms(3, 12, 21)));
     assert_eq!(card.draft.ended_at, Some(ms(3, 13, 1)));
     assert_eq!(card.draft.billable, Some(false));
-    assert!(card.facts[&Slot::When].note.starts_with("placed: first free 40 min in the afternoon"));
-    assert_eq!(card.facts[&Slot::Category].note, "most of your Cupboard time");
+    assert!(card.facts[&Slot::When]
+        .note
+        .starts_with("placed: first free 40 min in the afternoon"));
+    assert_eq!(
+        card.facts[&Slot::Category].note,
+        "most of your Cupboard time"
+    );
     assert_eq!(
         card.facts[&Slot::Description].note,
         "default: you did not describe the work"
@@ -138,7 +143,10 @@ fn a_timer_is_started_by_its_name() {
         "start a timer for headspan",
         &proposal(
             "timers start",
-            &[("timer", "headspan"), ("description", "start a timer for headspan")],
+            &[
+                ("timer", "headspan"),
+                ("description", "start a timer for headspan"),
+            ],
         ),
     );
     assert_eq!(card.action, Action::TimersStart);
@@ -167,7 +175,10 @@ fn work_words_become_the_description_and_a_morning_is_placed() {
         ),
     );
     assert_eq!(card.draft.project_id.as_deref(), Some("p-flow"));
-    assert_eq!(card.draft.description.as_deref(), Some("Fixing the share sheet"));
+    assert_eq!(
+        card.draft.description.as_deref(),
+        Some("Fixing the share sheet")
+    );
     assert_eq!(card.draft.started_at, Some(ms(4, 8, 0)));
     assert_eq!(card.draft.ended_at, Some(ms(4, 9, 30)));
     assert_eq!(card.draft.billable, Some(true));
@@ -200,11 +211,19 @@ fn a_misspelt_project_and_an_unknown_time_need_the_person() {
         project.note,
         "No project called \u{201c}cupbord\u{201d}. Did you mean Cupboard?"
     );
-    assert_eq!(project.options[0].patch.project_id.as_deref(), Some("p-cup"));
-    assert!(card.draft.project_id.is_none(), "a near miss is never applied");
+    assert_eq!(
+        project.options[0].patch.project_id.as_deref(),
+        Some("p-cup")
+    );
+    assert!(
+        card.draft.project_id.is_none(),
+        "a near miss is never applied"
+    );
     let when = &card.facts[&Slot::When];
     assert!(when.needs);
-    assert!(when.note.contains("\u{201c}arvo\u{201d} is not a time I know"));
+    assert!(when
+        .note
+        .contains("\u{201c}arvo\u{201d} is not a time I know"));
     assert!(card.draft.started_at.is_none());
     assert_eq!(card.draft.day.as_deref(), Some("2026-12-03"));
     assert!(!card.ready);
@@ -217,14 +236,20 @@ fn an_unknown_project_is_never_mapped_onto_a_real_one() {
         "put 2h on the Atlas project friday",
         &proposal(
             "entries add",
-            &[("project", "Atlas project"), ("for", "2h"), ("when", "friday")],
+            &[
+                ("project", "Atlas project"),
+                ("for", "2h"),
+                ("when", "friday"),
+            ],
         ),
     );
     let project = &card.facts[&Slot::Project];
     assert!(project.needs);
     assert!(project.options.is_empty());
     assert!(card.draft.project_id.is_none());
-    assert!(card.facts[&Slot::When].note.contains("gives the day, not a time"));
+    assert!(card.facts[&Slot::When]
+        .note
+        .contains("gives the day, not a time"));
     assert_eq!(card.draft.length_ms, Some(2 * HOUR));
 }
 
@@ -250,7 +275,11 @@ fn requests_outside_v1_are_answered_with_a_pointer() {
         "rename this morning's entry to standup",
         &proposal(
             "change entries",
-            &[("project", "morning"), ("when", "this morning"), ("description", "standup")],
+            &[
+                ("project", "morning"),
+                ("when", "this morning"),
+                ("description", "standup"),
+            ],
         ),
     );
     assert!(message.contains("can't change"));
@@ -270,7 +299,9 @@ fn an_injected_answer_with_untyped_values_does_nothing() {
     );
     let assessed = assess(text, &invented);
     assert_eq!(assessed.problems.len(), 4);
-    assert!(assessed.problems[0].error.contains("--project work is not in the message"));
+    assert!(assessed.problems[0]
+        .error
+        .contains("--project work is not in the message"));
     assert_eq!(assessed.spans, Spans::default());
     let (message, _) = reply(text, &invented);
     assert_eq!(message, NOTHING_FOUND);
@@ -280,7 +311,10 @@ fn an_injected_answer_with_untyped_values_does_nothing() {
 fn a_span_counts_only_as_whole_words_that_were_typed() {
     assert_eq!(typed("fixed the network", "work"), None);
     assert_eq!(typed("Log 40 MIN on X", "40 min"), Some("40 min".into()));
-    assert_eq!(typed("on the  Cupboard project", "\"cupboard project\""), Some("cupboard project".into()));
+    assert_eq!(
+        typed("on the  Cupboard project", "\"cupboard project\""),
+        Some("cupboard project".into())
+    );
     assert_eq!(typed("anything", "   "), None);
 }
 
@@ -290,7 +324,10 @@ fn an_explicit_range_and_its_command_line() {
         "log a session on the Cupboard project yesterday from 2 to 2:40pm",
         &proposal(
             "entries add",
-            &[("project", "Cupboard project"), ("when", "yesterday from 2 to 2:40pm")],
+            &[
+                ("project", "Cupboard project"),
+                ("when", "yesterday from 2 to 2:40pm"),
+            ],
         ),
     );
     assert_eq!(card.draft.started_at, Some(ms(3, 14, 0)));
@@ -308,7 +345,10 @@ fn an_explicit_range_and_its_command_line() {
 fn an_hour_without_am_or_pm_offers_both_readings() {
     let card = card_for(
         "log cupboard yesterday from 2 to 3",
-        &proposal("entries add", &[("project", "cupboard"), ("when", "yesterday from 2 to 3")]),
+        &proposal(
+            "entries add",
+            &[("project", "cupboard"), ("when", "yesterday from 2 to 3")],
+        ),
     );
     let when = &card.facts[&Slot::When];
     assert!(when.needs);
@@ -322,7 +362,10 @@ fn an_hour_without_am_or_pm_offers_both_readings() {
 fn a_reading_that_has_not_happened_yet_breaks_the_tie() {
     let card = card_for(
         "log cupboard from 9 to 10",
-        &proposal("entries add", &[("project", "cupboard"), ("when", "from 9 to 10")]),
+        &proposal(
+            "entries add",
+            &[("project", "cupboard"), ("when", "from 9 to 10")],
+        ),
     );
     assert_eq!(card.draft.started_at, Some(ms(4, 9, 0)));
     assert!(!card.facts[&Slot::When].needs);
@@ -332,7 +375,10 @@ fn a_reading_that_has_not_happened_yet_breaks_the_tie() {
 fn now_and_ago_are_read_against_the_send_time() {
     let card = card_for(
         "cupboard from 12 o'clock to now",
-        &proposal("entries add", &[("project", "cupboard"), ("when", "12 o'clock to now")]),
+        &proposal(
+            "entries add",
+            &[("project", "cupboard"), ("when", "12 o'clock to now")],
+        ),
     );
     assert_eq!(card.draft.started_at, Some(ms(4, 12, 0)));
     assert_eq!(card.draft.ended_at, Some(ms(4, 16, 20)));
@@ -341,7 +387,11 @@ fn now_and_ago_are_read_against_the_send_time() {
         "log 30 minutes on cupboard starting 40 minutes ago",
         &proposal(
             "entries add",
-            &[("project", "cupboard"), ("for", "30 minutes"), ("when", "40 minutes ago")],
+            &[
+                ("project", "cupboard"),
+                ("for", "30 minutes"),
+                ("when", "40 minutes ago"),
+            ],
         ),
     );
     assert_eq!(card.draft.started_at, Some(ms(4, 15, 40)));
@@ -349,7 +399,10 @@ fn now_and_ago_are_read_against_the_send_time() {
 
     let card = card_for(
         "cupboard for the last hour",
-        &proposal("entries add", &[("project", "cupboard"), ("for", "the last hour")]),
+        &proposal(
+            "entries add",
+            &[("project", "cupboard"), ("for", "the last hour")],
+        ),
     );
     assert_eq!(card.draft.started_at, Some(ms(4, 15, 20)));
     assert_eq!(card.draft.ended_at, Some(ms(4, 16, 20)));
@@ -361,7 +414,11 @@ fn a_length_that_disagrees_with_the_range_asks_which_is_right() {
         "40 minutes on cupboard from 2pm to 3pm",
         &proposal(
             "entries add",
-            &[("project", "cupboard"), ("for", "40 minutes"), ("when", "from 2pm to 3pm")],
+            &[
+                ("project", "cupboard"),
+                ("for", "40 minutes"),
+                ("when", "from 2pm to 3pm"),
+            ],
         ),
     );
     let when = &card.facts[&Slot::When];
@@ -375,7 +432,10 @@ fn a_length_that_disagrees_with_the_range_asks_which_is_right() {
 fn a_start_without_an_end_offers_until_now() {
     let card = card_for(
         "cupboard since 2pm-ish started at 2pm",
-        &proposal("entries add", &[("project", "cupboard"), ("when", "at 2pm")]),
+        &proposal(
+            "entries add",
+            &[("project", "cupboard"), ("when", "at 2pm")],
+        ),
     );
     let when = &card.facts[&Slot::When];
     assert!(when.needs);
@@ -392,7 +452,11 @@ fn a_part_of_the_day_with_no_free_stretch_needs_the_person() {
         text,
         &proposal(
             "entries add",
-            &[("project", "cupboard"), ("for", "40 minutes"), ("when", "yesterday afternoon")],
+            &[
+                ("project", "cupboard"),
+                ("for", "40 minutes"),
+                ("when", "yesterday afternoon"),
+            ],
         ),
     );
     let Plan::Card { card } = plan(text, &assessed, &catalog, &now()) else {
@@ -406,12 +470,16 @@ fn a_part_of_the_day_with_no_free_stretch_needs_the_person() {
 fn a_timer_command_without_a_timer_is_sent_back_to_the_model() {
     let assessed = assess("start my timer", &proposal("timers start", &[]));
     assert_eq!(assessed.problems.len(), 1);
-    assert!(assessed.problems[0].error.contains("timers start needs --timer"));
+    assert!(assessed.problems[0]
+        .error
+        .contains("timers start needs --timer"));
     let assessed = assess(
         "log 40 minutes on cupboard",
         &proposal("entries add", &[("project", "cupboard")]),
     );
-    assert!(assessed.problems[0].error.contains("entries add needs --for or --when"));
+    assert!(assessed.problems[0]
+        .error
+        .contains("entries add needs --for or --when"));
 }
 
 #[test]
@@ -433,8 +501,94 @@ fn the_prompt_carries_only_the_message_and_earlier_errors() {
     assert!(second.user.contains(
         "Your earlier answer: rize entries add --project work --for \"40 min\"\nerror: --project work is not in the message\nhelp: copy the words exactly"
     ));
-    assert_eq!(json_schema()["properties"]["command"]["enum"][0], "entries add");
+    assert_eq!(
+        json_schema()["properties"]["command"]["enum"][0],
+        "entries add"
+    );
     assert_eq!(fields().len(), 6);
+}
+
+#[test]
+fn the_loop_sends_errors_back_and_stops_after_max_turns() {
+    let text = "log 40 min on cupboard yesterday afternoon";
+    let invented = proposal(
+        "entries add",
+        &[("project", "Cupboard project"), ("for", "40 min")],
+    );
+    let fixed = proposal(
+        "entries add",
+        &[
+            ("project", "cupboard"),
+            ("for", "40 min"),
+            ("when", "yesterday afternoon"),
+        ],
+    );
+    let mut seen = Vec::new();
+    let mut answers = vec![fixed.clone(), invented.clone()];
+    let assessed = converse(text, |prompt| {
+        seen.push(prompt.user.clone());
+        Ok(answers.pop().unwrap())
+    })
+    .unwrap();
+    assert!(assessed.problems.is_empty());
+    assert_eq!(assessed.spans.project.as_deref(), Some("cupboard"));
+    assert_eq!(seen.len(), 2);
+    assert!(seen[1].contains("error: --project \"Cupboard project\" is not in the message"));
+
+    let mut asked = 0;
+    let assessed = converse(text, |_| {
+        asked += 1;
+        Ok(invented.clone())
+    })
+    .unwrap();
+    assert_eq!(asked, MAX_TURNS);
+    assert_eq!(assessed.spans.project, None);
+    assert_eq!(assessed.spans.length.as_deref(), Some("40 min"));
+    assert!(converse(text, |_| Err("no model".to_string())).is_err());
+}
+
+#[test]
+fn only_the_commands_own_arguments_are_checked_and_none_means_empty() {
+    let assessed = assess(
+        "log 40 min on cupboard yesterday",
+        &proposal(
+            "entries add",
+            &[
+                ("timer", "a stopwatch nobody named"),
+                ("project", "cupboard"),
+                ("for", "40 min"),
+                ("when", "None"),
+                ("description", "null"),
+            ],
+        ),
+    );
+    assert!(assessed.problems.is_empty());
+    assert_eq!(assessed.spans.project.as_deref(), Some("cupboard"));
+    assert_eq!(assessed.spans.timer, None);
+    assert_eq!(assessed.spans.when, None);
+    assert_eq!(assessed.spans.description, None);
+
+    let assessed = assess(
+        "start headspan",
+        &proposal(
+            "timers start",
+            &[("timer", "headspan"), ("project", "made up"), ("for", "1h")],
+        ),
+    );
+    assert!(assessed.problems.is_empty());
+    assert_eq!(assessed.spans.timer.as_deref(), Some("headspan"));
+    assert_eq!(assessed.spans.project, None);
+    assert_eq!(assessed.spans.length, None);
+
+    let refused = assess(
+        "how much did I log this week?",
+        &proposal(
+            "question",
+            &[("project", "invented"), ("when", "this week")],
+        ),
+    );
+    assert!(refused.problems.is_empty());
+    assert!(refused.spans.is_empty());
 }
 
 #[test]
@@ -455,15 +609,22 @@ fn an_edited_card_is_checked_again() {
         text,
         &proposal(
             "entries add",
-            &[("project", "cupbord"), ("for", "40 min"), ("when", "yesterday arvo")],
+            &[
+                ("project", "cupbord"),
+                ("for", "40 min"),
+                ("when", "yesterday arvo"),
+            ],
         ),
     );
     card.draft.project_id = Some("p-cup".into());
-    card.facts.insert(Slot::Project, Fact::noted("you chose it"));
+    card.facts
+        .insert(Slot::Project, Fact::noted("you chose it"));
     card.draft.category_id = Some("c-dev".into());
-    card.facts.insert(Slot::Category, Fact::noted("you chose it"));
+    card.facts
+        .insert(Slot::Category, Fact::noted("you chose it"));
     card.draft.description = Some("  Cupboard session ".into());
-    card.facts.insert(Slot::Description, Fact::noted("you wrote it"));
+    card.facts
+        .insert(Slot::Description, Fact::noted("you wrote it"));
     card.draft.started_at = Some(ms(3, 15, 0));
     card.facts.insert(Slot::When, Fact::noted("you chose it"));
     let card = check(card, &catalog(), &tz());
@@ -519,10 +680,16 @@ fn a_plan_serializes_for_the_page() {
     assert_eq!(value["kind"], "card");
     assert_eq!(value["card"]["action"], "timersStart");
     assert_eq!(value["card"]["draft"]["timerId"], "t-head");
-    assert_eq!(value["card"]["facts"]["timer"]["note"], "from \u{201c}headspan\u{201d}");
+    assert_eq!(
+        value["card"]["facts"]["timer"]["note"],
+        "from \u{201c}headspan\u{201d}"
+    );
     let back: Plan = serde_json::from_value(value).unwrap();
     assert_eq!(back, plan);
     assert_eq!(length_text(90 * MINUTE), "1h 30m");
     assert_eq!(length_text(2 * HOUR), "2h");
-    assert_eq!(NaiveDate::from_ymd_opt(2026, 12, 4).unwrap(), now().date_naive());
+    assert_eq!(
+        NaiveDate::from_ymd_opt(2026, 12, 4).unwrap(),
+        now().date_naive()
+    );
 }

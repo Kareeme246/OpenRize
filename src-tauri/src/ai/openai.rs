@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use openrize_core::ai::chat::{self, ModelPrompt, Proposal};
 use openrize_core::ai::prompt::{self, LlmRequest, Sample};
 use serde_json::{json, Value};
 
@@ -131,6 +132,43 @@ impl OpenAiProvider {
             "cache_prompt": false,
             "messages": [
                 { "role": "system", "content": built.system },
+                { "role": "user", "content": user },
+            ],
+            "response_format": response_format,
+        });
+        if self.model.disable_thinking {
+            body["chat_template_kwargs"] = json!({ "enable_thinking": false });
+        }
+        body
+    }
+
+    fn parse_body(&self, prompt: &ModelPrompt, with_schema: bool) -> Value {
+        let (user, response_format) = if with_schema {
+            (
+                prompt.user.clone(),
+                json!({
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": "RizeCommand",
+                        "strict": true,
+                        "schema": chat::json_schema(),
+                    },
+                }),
+            )
+        } else {
+            (
+                format!("{}\n\n{}", prompt.user, chat::json_object_hint()),
+                json!({ "type": "json_object" }),
+            )
+        };
+        let mut body = json!({
+            "model": self.model.model,
+            "stream": false,
+            "temperature": 0.0,
+            "max_tokens": MAX_TOKENS,
+            "cache_prompt": false,
+            "messages": [
+                { "role": "system", "content": prompt.system },
                 { "role": "user", "content": user },
             ],
             "response_format": response_format,
@@ -306,6 +344,38 @@ impl Provider for OpenAiProvider {
 
     fn embed(&mut self, _texts: &[String]) -> Result<Vec<Option<Vec<f32>>>, String> {
         Err("the local provider has no embedder yet".to_string())
+    }
+
+    fn parse(&mut self, prompt: &ModelPrompt) -> Result<Proposal, String> {
+        let text = if self.schema_supported {
+            match self.complete(&self.parse_body(prompt, true)) {
+                Ok(text) => Some(text),
+                Err(CallError::BadRequest(_)) => {
+                    self.schema_supported = false;
+                    None
+                }
+                Err(CallError::Failed(message) | CallError::Unreachable(message)) => {
+                    return Err(message)
+                }
+            }
+        } else {
+            None
+        };
+        let text = match text {
+            Some(text) => text,
+            None => match self.complete(&self.parse_body(prompt, false)) {
+                Ok(text) => text,
+                Err(CallError::BadRequest(detail)) => {
+                    return Err(format!(
+                        "the local model rejected the request (HTTP 400): {detail}"
+                    ))
+                }
+                Err(CallError::Failed(message) | CallError::Unreachable(message)) => {
+                    return Err(message)
+                }
+            },
+        };
+        chat::parse_reply(&text)
     }
 
     fn pid(&self) -> Option<u32> {
@@ -508,6 +578,39 @@ mod tests {
         let user = retry["messages"][1]["content"].as_str().unwrap();
         assert!(user.ends_with(&prompt::json_object_hint(&request())));
         assert_eq!(body_of(&seen[2])["response_format"]["type"], "json_object");
+    }
+
+    #[test]
+    fn a_chat_command_is_asked_with_its_own_schema_and_falls_back() {
+        let command = r#"{"command":"entries add","timer":"","project":"Cupboard","for":"40 minutes","when":"yesterday","description":""}"#;
+        let (url, seen) = fake_server(vec![
+            (400, r#"{"error":"no schema"}"#.to_string()),
+            chat(command),
+        ]);
+        let mut p = provider(url, true);
+        let prompt = chat::prompt("log 40 minutes on Cupboard yesterday", &[]);
+        let parsed = p.parse(&prompt).unwrap();
+        assert_eq!(parsed.command, "entries add");
+        assert_eq!(parsed.length, "40 minutes");
+        let seen = seen.lock().unwrap();
+        let first = body_of(&seen[0]);
+        assert_eq!(
+            first["response_format"]["json_schema"]["name"],
+            "RizeCommand"
+        );
+        assert_eq!(
+            first["messages"][1]["content"],
+            "Message: log 40 minutes on Cupboard yesterday"
+        );
+        assert_eq!(first["temperature"], 0.0);
+        assert_eq!(first["cache_prompt"], false);
+        assert_eq!(first["chat_template_kwargs"]["enable_thinking"], false);
+        let second = body_of(&seen[1]);
+        assert_eq!(second["response_format"]["type"], "json_object");
+        assert!(second["messages"][1]["content"]
+            .as_str()
+            .unwrap()
+            .contains("command must be exactly one of: entries add"));
     }
 
     #[test]

@@ -204,18 +204,15 @@ pub fn read(words: &str, today: NaiveDate) -> Reading {
             i += 1;
             continue;
         }
-        let bare = before.is_some_and(|word| {
-            POINT_BEFORE.contains(&word) || END_BEFORE.contains(&word)
-        });
+        let bare =
+            before.is_some_and(|word| POINT_BEFORE.contains(&word) || END_BEFORE.contains(&word));
         if let Some((first, used)) = clock(&tokens[i..], bare) {
             let mut next = i + used;
             let range_word = tokens.get(next).map(String::as_str);
             let joins = range_word.is_some_and(|word| {
                 RANGE.contains(&word) && (word != "and" || before == Some("between"))
             });
-            let second = joins
-                .then(|| point(&tokens[next + 1..]))
-                .flatten();
+            let second = joins.then(|| point(&tokens[next + 1..])).flatten();
             match second {
                 Some((second, used)) => {
                     reading.start(Point::Clock(first));
@@ -329,7 +326,7 @@ fn amount(tokens: &[String]) -> Option<(f64, usize)> {
         return (value.is_finite() && value > 0.0).then_some((value, 1));
     }
     let value = number_word(first)?;
-    if value >= 20 && value % 10 == 0 {
+    if value >= 20 && value.is_multiple_of(10) {
         if let Some(ones) = tokens.get(1).and_then(|word| number_word(word)) {
             if (1..10).contains(&ones) {
                 return Some(((value + ones) as f64, 2));
@@ -356,7 +353,9 @@ fn compact(token: &str) -> Option<u64> {
         if unit_ms != HOUR {
             return None;
         }
-        let minutes_end = tail.find(|c: char| !c.is_ascii_digit()).unwrap_or(tail.len());
+        let minutes_end = tail
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(tail.len());
         let (minutes, suffix) = tail.split_at(minutes_end);
         if !(suffix.is_empty() || unit(suffix) == Some(MINUTE)) {
             return None;
@@ -395,7 +394,7 @@ pub fn duration(tokens: &[String]) -> Option<(u64, usize)> {
     if let Some(length) = tokens.first().and_then(|token| compact(token)) {
         let mut used = 1;
         let mut total = length;
-        if length % HOUR == 0 {
+        if length.is_multiple_of(HOUR) {
             if let Some(minutes) = tokens.get(1).and_then(|token| compact(token)) {
                 if minutes < HOUR {
                     total += minutes;
@@ -539,9 +538,9 @@ fn clock(tokens: &[String], bare_allowed: bool) -> Option<(Clock, usize)> {
     let range_follows = tokens
         .get(used)
         .is_some_and(|word| RANGE.contains(&word.as_str()) && word != "and")
-        && tokens.get(used + 1).is_some_and(|next| {
-            clock(std::slice::from_ref(next), true).is_some() || next == "now"
-        });
+        && tokens
+            .get(used + 1)
+            .is_some_and(|next| clock(std::slice::from_ref(next), true).is_some() || next == "now");
     if !(explicit || bare_allowed || range_follows) {
         return None;
     }
@@ -699,7 +698,10 @@ mod tests {
         assert_eq!((reading.day, reading.part), (None, Some(Part::Morning)));
 
         assert_eq!(read("friday", today()).day, Some(day(4)));
-        assert_eq!(read("last friday", today()).day, Some(day(4) - Days::new(7)));
+        assert_eq!(
+            read("last friday", today()).day,
+            Some(day(4) - Days::new(7))
+        );
         assert_eq!(read("on tuesday", today()).day, Some(day(1)));
         assert_eq!(read("last tuesday", today()).day, Some(day(1)));
         let night = read("last night", today());
@@ -818,10 +820,10 @@ mod tests {
             resolve_range(clock(11, None), clock(12, Some(Meridiem::Pm)), None),
             vec![(11 * 60, 12 * 60)]
         );
+        assert_eq!(resolve_clock(clock(2, None), None), vec![2 * 60, 14 * 60]);
         assert_eq!(
-            resolve_clock(clock(2, None), None),
-            vec![2 * 60, 14 * 60]
+            resolve_clock(clock(9, None), Some(Part::Morning)),
+            vec![9 * 60]
         );
-        assert_eq!(resolve_clock(clock(9, None), Some(Part::Morning)), vec![9 * 60]);
     }
 }

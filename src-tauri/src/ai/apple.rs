@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use openrize_core::ai::chat::{self, ModelPrompt, Proposal};
 use openrize_core::ai::prompt::{self, LlmRequest};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -82,6 +83,31 @@ fn classify_params(request: &LlmRequest, samples: u32, temperature: Option<f64>)
     params
 }
 
+fn parse_params(prompt: &ModelPrompt) -> Value {
+    json!({
+        "instructions": prompt.system,
+        "prompt": prompt.user,
+        "fields": chat::fields(),
+        "samples": 1,
+    })
+}
+
+fn proposal(mut reply: ClassifyReply) -> Result<Proposal, String> {
+    if reply.samples.is_empty() {
+        return Err("the on-device model returned no answer".to_string());
+    }
+    let mut fields = reply.samples.swap_remove(0);
+    let mut take = |key: &str| fields.remove(key).unwrap_or_default();
+    Ok(Proposal {
+        command: take("command"),
+        timer: take("timer"),
+        project: take("project"),
+        length: take("for"),
+        when: take("when"),
+        description: take("description"),
+    })
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ClassifyReply {
@@ -141,6 +167,13 @@ impl Provider for AppleProvider {
             self.sidecar
                 .call("embed", json!({ "texts": texts }), sidecar::TIMEOUT_QUICK)?;
         Ok(reply.vectors)
+    }
+
+    fn parse(&mut self, prompt: &ModelPrompt) -> Result<Proposal, String> {
+        let reply: ClassifyReply =
+            self.sidecar
+                .call("classify", parse_params(prompt), sidecar::TIMEOUT_CLASSIFY)?;
+        proposal(reply)
     }
 
     fn pid(&self) -> Option<u32> {
@@ -265,6 +298,36 @@ mod tests {
             HashMap::from([(Some("p2".to_string()), 1), (None, 2)])
         );
         assert_eq!(description, classified.description);
+    }
+
+    #[test]
+    fn apples_model_is_asked_for_one_greedy_command() {
+        let prompt = chat::prompt("start headspan", &[]);
+        let params = parse_params(&prompt);
+        assert_eq!(params["instructions"], prompt.system);
+        assert_eq!(params["prompt"], "Message: start headspan");
+        assert_eq!(params["samples"], 1);
+        assert!(params.get("temperature").is_none());
+        assert_eq!(params["fields"][0]["name"], "command");
+        assert_eq!(params["fields"][3]["name"], "for");
+
+        let reply = ClassifyReply {
+            samples: vec![HashMap::from([
+                ("command".to_string(), "timers start".to_string()),
+                ("timer".to_string(), "headspan".to_string()),
+                ("for".to_string(), String::new()),
+            ])],
+            latency_ms: 700,
+        };
+        let parsed = proposal(reply).unwrap();
+        assert_eq!(parsed.command, "timers start");
+        assert_eq!(parsed.timer, "headspan");
+        assert!(parsed.when.is_empty());
+        assert!(proposal(ClassifyReply {
+            samples: vec![],
+            latency_ms: 0
+        })
+        .is_err());
     }
 
     #[test]

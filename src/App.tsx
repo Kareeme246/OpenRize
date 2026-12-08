@@ -28,6 +28,7 @@ import { isTyping } from "./lib/entries";
 import { relaunchModalOpen } from "./lib/onboarding";
 import { hasPrimaryModifier, REDO_KEY } from "./lib/platform";
 import type { ActivitySnapshot, ActivityTick, Route } from "./lib/types";
+import { Ai } from "./pages/Ai";
 import { Apps } from "./pages/Apps";
 import { Calendar } from "./pages/Calendar";
 import { Categories } from "./pages/Categories";
@@ -78,6 +79,7 @@ export default function App() {
     };
   }
   const [revealTimer, setRevealTimer] = useState<{ id: string }>();
+  const [startKnown, setStartKnown] = useState(false);
   const showToast = useToast();
   const undoBusy = useRef(false);
 
@@ -198,6 +200,24 @@ export default function App() {
 
   useEffect(() => {
     api
+      .getSettings()
+      .then((settings) => {
+        if (settings.openOnAi) {
+          setNav((previous) =>
+            previous.cursor === 0 && previous.entries.length === 1
+              ? { entries: [{ name: "ai" }], cursor: 0 }
+              : previous,
+          );
+        }
+      })
+      .catch((err: unknown) =>
+        console.error("Failed to load the start page", api.describeError(err)),
+      )
+      .finally(() => setStartKnown(true));
+  }, []);
+
+  useEffect(() => {
+    api
       .fetchActivitySnapshot(0)
       .then((snapshot) => {
         setCaptureEnabledState(snapshot.captureEnabled);
@@ -276,8 +296,11 @@ export default function App() {
     }
   };
 
-  const renderView = (): ReactElement => {
+  const renderView = (): ReactElement | null => {
+    if (!startKnown) return null;
     switch (currentRoute.name) {
+      case "ai":
+        return <Ai navigate={navigate} />;
       case "calendar":
         return (
           <Calendar

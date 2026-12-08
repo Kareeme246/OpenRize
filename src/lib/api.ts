@@ -7,6 +7,7 @@ import type {
   SwitchPreview,
 } from "./accounts";
 import type { BreakEntry, BreakState } from "./breaks";
+import type { ChatCard, ChatPlan, ChatReceipt, ChatUndo } from "./chat";
 import type { LoginItemState, Settings, StoragePaths } from "./settings";
 import type {
   SegmentEdit,
@@ -617,6 +618,22 @@ export async function rebuildTimeEntries(
 
 export async function aiStatus(): Promise<AiStatus> {
   return await invoke<AiStatus>("ai_status");
+}
+
+export async function aiChatSend(text: string): Promise<ChatPlan> {
+  return await invoke<ChatPlan>("ai_chat_send", { text });
+}
+
+export async function aiChatCheck(card: ChatCard): Promise<ChatCard> {
+  return await invoke<ChatCard>("ai_chat_check", { card });
+}
+
+export async function aiChatApply(card: ChatCard): Promise<ChatReceipt> {
+  return await invoke<ChatReceipt>("ai_chat_apply", { card });
+}
+
+export async function aiChatUndo(undo: ChatUndo): Promise<string> {
+  return await invoke<string>("ai_chat_undo", { undo });
 }
 
 export async function retryClassification(id: string): Promise<void> {

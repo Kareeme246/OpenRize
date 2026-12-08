@@ -3174,7 +3174,7 @@ dependencies = [
 
 [[package]]
 name = "openrize"
-version = "0.10.5"
+version = "0.10.6"
 dependencies = [
  "block2",
  "chrono",
@@ -3214,7 +3214,7 @@ dependencies = [
 
 [[package]]
 name = "openrize-cli"
-version = "0.10.5"
+version = "0.10.6"
 dependencies = [
  "chrono",
  "clap",
@@ -3228,7 +3228,7 @@ dependencies = [
 
 [[package]]
 name = "openrize-core"
-version = "0.10.5"
+version = "0.10.6"
 dependencies = [
  "chrono",
  "dirs",

@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::activity::{CategoryRemovalPreview, DeletionPreview};
+use crate::ai::chat::TimerChange;
 use crate::models::UpdateTimeEntry;
 use crate::protocol::{
     code, ApiError, Hello, Operation, Request, Response, DRY_RUN_UNSUPPORTED, PROTOCOL_VERSION,
@@ -588,6 +589,41 @@ impl Context<'_> {
                     }
                 }
             }
+            O::EntryCreate { entry } => {
+                let mut entry = entry.clone();
+                if entry.ended_at <= entry.started_at {
+                    return Err(invalid("--to must be after --from"));
+                }
+                entry.category_id = self.optional_category(entry.category_id)?;
+                entry.project_id = self.optional_project(entry.project_id)?;
+                let staged = lock(&self.state.activity)?.preview_manual_entry(entry.clone(), now);
+                let (refused, taken) = match staged {
+                    Ok(taken) => (None, taken),
+                    Err(message) => (Some(message), Vec::new()),
+                };
+                self.previewed(
+                    operation,
+                    refused,
+                    json!({ "entry": entry, "taken": taken }),
+                )
+            }
+            O::TimerStart { timer } | O::TimerPause { timer } => {
+                let id = self.timer(timer)?;
+                let linked = lock(&self.state.store)?.linked_ids(&id).map_err(fail)?;
+                let starting = matches!(operation, O::TimerStart { .. });
+                let timers: Vec<TimerChange> = self
+                    .timers()?
+                    .into_iter()
+                    .filter(|timer| linked.contains(&timer.id))
+                    .map(|timer| TimerChange {
+                        changes: timer.is_running() != starting,
+                        running: timer.is_running(),
+                        id: timer.id,
+                        label: timer.label,
+                    })
+                    .collect();
+                self.previewed(operation, None, json!({ "timers": timers }))
+            }
             O::Preview { .. } => Err(invalid("a dry run cannot preview another dry run")),
             _ => Err(invalid(DRY_RUN_UNSUPPORTED)),
         }
@@ -837,19 +873,25 @@ fn same(name: &String) -> &String {
     name
 }
 
-fn pick<T>(
-    items: &[T],
+pub(crate) enum Matching<'a, T> {
+    Blank,
+    One(&'a T),
+    Many(Vec<&'a T>),
+    None,
+}
+
+pub(crate) fn matching<'a, T>(
+    items: &'a [T],
     reference: &str,
-    kind: &str,
     id: impl Fn(&T) -> &String,
     name: impl Fn(&T) -> &String,
-) -> Result<String, ApiError> {
+) -> Matching<'a, T> {
     let wanted = reference.trim().to_lowercase();
     if wanted.is_empty() {
-        return Err(invalid(format!("name a {kind}")));
+        return Matching::Blank;
     }
     if let Some(item) = items.iter().find(|item| *id(item) == reference.trim()) {
-        return Ok(id(item).clone());
+        return Matching::One(item);
     }
     let candidates = |test: &dyn Fn(&str) -> bool| -> Vec<&T> {
         items
@@ -864,9 +906,24 @@ fn pick<T>(
         exact
     };
     match matches.as_slice() {
-        [] => Err(not_found(kind, reference)),
-        [only] => Ok(id(only).clone()),
-        many => Err(ambiguous(
+        [] => Matching::None,
+        [only] => Matching::One(only),
+        _ => Matching::Many(matches),
+    }
+}
+
+fn pick<T>(
+    items: &[T],
+    reference: &str,
+    kind: &str,
+    id: impl Fn(&T) -> &String,
+    name: impl Fn(&T) -> &String,
+) -> Result<String, ApiError> {
+    match matching(items, reference, &id, &name) {
+        Matching::Blank => Err(invalid(format!("name a {kind}"))),
+        Matching::One(item) => Ok(id(item).clone()),
+        Matching::None => Err(not_found(kind, reference)),
+        Matching::Many(many) => Err(ambiguous(
             kind,
             reference,
             many.iter()

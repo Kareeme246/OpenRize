@@ -229,7 +229,7 @@ pub struct Sample {
     pub description: Option<String>,
 }
 
-fn strip_think(text: &str) -> Result<String, String> {
+pub(crate) fn strip_think(text: &str) -> Result<String, String> {
     const OPEN: &str = "<think>";
     const CLOSE: &str = "</think>";
     let mut rest = text;
@@ -284,7 +284,7 @@ fn balanced_end(text: &str, start: usize) -> Option<usize> {
     None
 }
 
-fn first_json_object(text: &str) -> Option<Map<String, Value>> {
+pub(crate) fn first_json_object(text: &str) -> Option<Map<String, Value>> {
     text.match_indices('{').find_map(|(start, _)| {
         let end = balanced_end(text, start)?;
         match serde_json::from_str::<Value>(&text[start..end]) {

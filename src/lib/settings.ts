@@ -196,6 +196,7 @@ export interface Settings {
   sizeMode: SizeMode;
   closeBehavior: CloseBehavior;
   trayEnabled: boolean;
+  openOnAi: boolean;
   retentionDays: number;
   aiSuggest: AiSuggest;
   aiLlm: AiLlm;
@@ -218,6 +219,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sizeMode: "normal",
   closeBehavior: "hide",
   trayEnabled: true,
+  openOnAi: false,
   retentionDays: 0,
   aiSuggest: "categoryProject",
   aiLlm: EXPECTS_ON_DEVICE_ML ? "apple" : "none",

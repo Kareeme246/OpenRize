@@ -312,6 +312,48 @@ pub fn dry_run(data: &Value) {
                 );
             }
             "entriesDelete" => deletion(&data["deletion"], None),
+            "entryCreate" => {
+                let entry = &data["entry"];
+                let (from, to) = (ms(&entry["startedAt"]), ms(&entry["endedAt"]));
+                println!(
+                    "Would add {} on {} {} - {}, {}",
+                    duration(to.saturating_sub(from)),
+                    day(from),
+                    clock(from),
+                    clock(to),
+                    if entry["review"].as_bool() == Some(true) {
+                        "pending"
+                    } else {
+                        "approved"
+                    }
+                );
+                let taken = data["taken"].as_array().cloned().unwrap_or_default();
+                if taken.is_empty() && data["refused"].is_null() {
+                    println!("Takes no time from other entries");
+                }
+                for entry in &taken {
+                    println!(
+                        "Would take {} from entry {} ({})",
+                        duration(ms(&entry["ms"])),
+                        short(&entry["id"]),
+                        text(&entry["description"])
+                    );
+                }
+            }
+            "timerStart" | "timerPause" => {
+                let (verb, state) = if data["operation"].as_str() == Some("timerStart") {
+                    ("start", "running")
+                } else {
+                    ("pause", "paused")
+                };
+                for timer in data["timers"].as_array().cloned().unwrap_or_default() {
+                    if timer["changes"].as_bool() == Some(true) {
+                        println!("Would {verb} timer {}", text(&timer["label"]));
+                    } else {
+                        println!("Timer {} is already {state}", text(&timer["label"]));
+                    }
+                }
+            }
             "entriesRebuild" => {
                 println!(
                     "Would rebuild {} between {} {} and {} {}",

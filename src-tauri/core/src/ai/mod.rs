@@ -1,5 +1,6 @@
 pub mod arbiter;
 pub mod calibration;
+pub mod chat;
 pub mod knn;
 pub mod prompt;
 pub mod rules;

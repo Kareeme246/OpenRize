@@ -122,6 +122,34 @@ operator action with `--promote` (or a fresh `--no-current` stage) from `scripts
 
 [r2-tokens]: https://developers.cloudflare.com/r2/api/tokens/#permissions
 
+## Local build
+
+To build the app on your own Mac, without publishing anything:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm tauri build
+```
+
+`scripts/tauri.sh` drops the updater artifacts when `TAURI_SIGNING_PRIVATE_KEY` is
+unset, so a source build never offers to update itself. The bundle is written to
+`src-tauri/target/release/bundle/`: `macos/openrize.app` (version from
+`tauri.conf.json`) and `dmg/openrize_<version>_aarch64.dmg`.
+
+A local build is not notarized. Without `APPLE_SIGNING_IDENTITY` the bundler leaves
+the app without a bundle signature: `Contents/_CodeSignature` is absent,
+`codesign --verify` fails and `spctl -a` rejects it. It still launches from where it
+was built and from any copy that does not carry a quarantine attribute. A copy that
+does (`xattr -p com.apple.quarantine openrize.app`) is refused as "damaged" with no
+Open Anyway button, because nothing was notarized. Copying over SSH, a network share
+or a USB drive does not set that attribute; otherwise clear it with
+`xattr -dr com.apple.quarantine openrize.app`.
+
+The DMG step drives Finder through AppleScript and can time out in an unattended
+session (`Finder got an error: AppleEvent timed out` from `bundle_dmg.sh`). The
+`.app` is complete at that point; hand it over with
+`ditto -c -k --sequesterRsrc --keepParent openrize.app openrize.app.zip`.
+
 ## Build inputs
 
 Releases build from locked inputs: `pnpm install --frozen-lockfile`, `cargo --locked` (a stale

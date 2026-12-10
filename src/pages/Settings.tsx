@@ -1522,6 +1522,16 @@ export function Settings({
                 />
               </SettingRow>
               <SettingRow
+                title="Open OpenRize on the AI page"
+                description="Otherwise it opens on the Calendar"
+              >
+                <Toggle
+                  checked={settings.openOnAi}
+                  label="Open OpenRize on the AI page"
+                  onChange={(openOnAi) => update({ openOnAi })}
+                />
+              </SettingRow>
+              <SettingRow
                 title="When I close the window"
                 description={
                   trayOff

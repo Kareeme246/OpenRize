@@ -1,6 +1,17 @@
 use rusqlite::{named_params, params};
+use serde::{Deserialize, Serialize};
 
 use super::{ensure_no_approved_overlap, ActivityStore};
+use crate::models::NewTimeEntry;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Taken {
+    pub id: String,
+    pub description: String,
+    pub status: String,
+    pub ms: u64,
+}
 
 pub(super) fn gained(held: &[(u64, u64)], start: u64, end: u64) -> Vec<(u64, u64)> {
     let mut held: Vec<(u64, u64)> = held.iter().copied().filter(|(s, e)| s < e).collect();
@@ -28,6 +39,71 @@ pub(super) fn gained(held: &[(u64, u64)], start: u64, end: u64) -> Vec<(u64, u64
 const HELD_END: &str = "(CASE WHEN status = 'building' THEN MAX(ended_at, COALESCE((SELECT MAX(COALESCE(s.ended_at, :now)) FROM segments s WHERE s.entry_id = time_entries.id), 0)) ELSE ended_at END)";
 
 impl ActivityStore {
+    pub fn preview_manual_entry(
+        &mut self,
+        new_entry: NewTimeEntry,
+        now: u64,
+    ) -> Result<Vec<Taken>, String> {
+        let (start, end) = (new_entry.started_at, new_entry.ended_at);
+        let before = self.held_within(start, end, now)?;
+        self.conn
+            .execute_batch("SAVEPOINT preview_entry;")
+            .map_err(|e| e.to_string())?;
+        let current = self.current.clone();
+        let pending = self.pending_switch.clone();
+        let id = uuid::Uuid::now_v7().to_string();
+        let after = self
+            .insert_manual_entry(&id, new_entry, now)
+            .and_then(|_| self.held_within(start, end, now));
+        let rolled_back = self
+            .conn
+            .execute_batch("ROLLBACK TO preview_entry; RELEASE preview_entry;")
+            .map_err(|e| e.to_string());
+        self.current = current;
+        self.pending_switch = pending;
+        rolled_back?;
+        let after = after?;
+        Ok(before
+            .into_iter()
+            .filter_map(|mut taken| {
+                let kept = after
+                    .iter()
+                    .find(|other| other.id == taken.id)
+                    .map_or(0, |other| other.ms);
+                taken.ms = taken.ms.saturating_sub(kept);
+                (taken.ms > 0).then_some(taken)
+            })
+            .collect())
+    }
+
+    fn held_within(&self, start: u64, end: u64, now: u64) -> Result<Vec<Taken>, String> {
+        let mut statement = self
+            .conn
+            .prepare(&format!(
+                "SELECT id, description, status, started_at, {HELD_END} FROM time_entries
+                 WHERE deleted_at IS NULL AND started_at < :end AND {HELD_END} > :start
+                 ORDER BY started_at, id;"
+            ))
+            .map_err(|e| e.to_string())?;
+        let rows = statement
+            .query_map(
+                named_params! {":start": start as i64, ":end": end as i64, ":now": now as i64},
+                |row| {
+                    let from = row.get::<_, i64>(3)?.max(start as i64) as u64;
+                    let to = (row.get::<_, i64>(4)? as u64).min(end);
+                    Ok(Taken {
+                        id: row.get(0)?,
+                        description: row.get(1)?,
+                        status: row.get(2)?,
+                        ms: to.saturating_sub(from),
+                    })
+                },
+            )
+            .map_err(|e| e.to_string())?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(|e| e.to_string())
+    }
+
     pub(super) fn claim(
         &mut self,
         except: &[&str],

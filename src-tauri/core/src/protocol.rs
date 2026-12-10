@@ -12,7 +12,7 @@ use crate::EntryFilter;
 // See docs/adr/0036-cli-protocol.md
 pub const PROTOCOL_VERSION: u32 = 4;
 pub const SCHEMA_VERSION: u32 = 4;
-pub const DRY_RUN_UNSUPPORTED: &str = "--dry-run only previews commands that delete, reset or rebuild; this one would run for real. Run it without --dry-run.";
+pub const DRY_RUN_UNSUPPORTED: &str = "--dry-run only previews commands that delete, reset or rebuild, and entries add, timers start and timers pause; this one would run for real. Run it without --dry-run.";
 pub const MAX_REQUEST: usize = 1024 * 1024;
 pub const MAX_RESPONSE: usize = 64 * 1024 * 1024;
 

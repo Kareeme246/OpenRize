@@ -1,6 +1,8 @@
 pub mod apple;
 #[cfg(test)]
 mod bench;
+#[cfg(test)]
+mod chat_bench;
 pub mod embedder;
 pub mod features;
 pub mod guard;
@@ -17,8 +19,10 @@ pub mod worker;
 pub use openrize_core::ai::*;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Condvar, Mutex};
+use std::sync::{mpsc, Condvar, Mutex};
 use std::time::Duration;
+
+use openrize_core::ai::chat::{ModelPrompt, Proposal};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -240,8 +244,14 @@ impl Default for AiStatus {
     }
 }
 
+pub struct ChatRequest {
+    pub prompt: ModelPrompt,
+    pub reply: mpsc::Sender<Result<Proposal, String>>,
+}
+
 #[derive(Default)]
 pub struct AiRuntime {
+    chat: Mutex<Option<ChatRequest>>,
     status: Mutex<AiStatus>,
     wake: Mutex<bool>,
     wake_signal: Condvar,
@@ -334,6 +344,33 @@ impl AiRuntime {
             *woken = true;
             self.wake_signal.notify_one();
         }
+    }
+
+    pub fn ask(&self, prompt: ModelPrompt, within: Duration) -> Result<Proposal, String> {
+        let (reply, answer) = mpsc::channel();
+        {
+            let mut slot = self
+                .chat
+                .lock()
+                .map_err(|_| "the chat queue was poisoned".to_string())?;
+            if slot.is_some() {
+                return Err(
+                    "Another message is still being read. Try again in a moment.".to_string(),
+                );
+            }
+            *slot = Some(ChatRequest { prompt, reply });
+        }
+        self.nudge();
+        answer.recv_timeout(within).unwrap_or_else(|_| {
+            if let Ok(mut slot) = self.chat.lock() {
+                slot.take();
+            }
+            Err("The model did not answer in time. Try again.".to_string())
+        })
+    }
+
+    fn take_chat(&self) -> Option<ChatRequest> {
+        self.chat.lock().ok()?.take()
     }
 
     pub fn request_retrain(&self) {

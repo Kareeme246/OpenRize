@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useAccounts } from "../hooks/useAccounts";
+import { Spinner } from "./Spinner";
 
 export function SwitchingOverlay() {
   const { switching } = useAccounts();
@@ -24,10 +25,7 @@ function Screen({ name }: { name: string | null }) {
       className="m-auto rounded-2xl bg-transparent p-0 text-fg-strong outline-none backdrop:bg-scrim backdrop:backdrop-blur-[2px]"
     >
       <div className="flex items-center gap-3 rounded-2xl border border-line bg-panel px-5 py-4 shadow-2xl">
-        <span
-          aria-hidden="true"
-          className="size-4 animate-spin rounded-full border-2 border-line-strong border-t-accent"
-        />
+        <Spinner />
         <span className="font-semibold text-[13px] text-fg-strong">
           {name === null ? "Signing out..." : `Switching to ${name}...`}
         </span>

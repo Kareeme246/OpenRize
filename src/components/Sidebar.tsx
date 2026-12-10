@@ -127,7 +127,19 @@ export function Sidebar({
           }`}
         >
           <div className="flex flex-col gap-0.5">
-            <GroupLabel first>Track</GroupLabel>
+            <GroupLabel first>AI</GroupLabel>
+            <NavTab
+              active={currentName === "ai"}
+              label="AI"
+              onSelect={() => onNavigate({ name: "ai" })}
+            >
+              <path d="M12 3l1.9 5.4L19.5 10l-5.6 1.6L12 17l-1.9-5.4L4.5 10l5.6-1.6z" />
+              <path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z" />
+            </NavTab>
+          </div>
+
+          <div className="flex flex-col gap-0.5">
+            <GroupLabel>Track</GroupLabel>
             <NavTab
               active={currentName === "calendar"}
               label="Calendar"

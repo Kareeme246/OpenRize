@@ -163,12 +163,12 @@ fn load_golden_set(path: &Path) -> Result<GoldenSet, String> {
     Ok(set)
 }
 
-enum Spec {
+pub(super) enum Spec {
     Apple,
     Local { path: PathBuf, thinking: bool },
 }
 
-fn parse_providers(text: &str) -> Result<Vec<Spec>, String> {
+pub(super) fn parse_providers(text: &str) -> Result<Vec<Spec>, String> {
     let mut specs = Vec::new();
     for item in text.split(',').map(str::trim).filter(|s| !s.is_empty()) {
         if item == "apple" {
@@ -220,11 +220,11 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-fn env(name: &str) -> Option<String> {
+pub(super) fn env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.trim().is_empty())
 }
 
-fn sidecar_path() -> Option<PathBuf> {
+pub(super) fn sidecar_path() -> Option<PathBuf> {
     if let Some(path) = env("OPENRIZE_ML_SIDECAR") {
         return Some(PathBuf::from(path));
     }
@@ -549,13 +549,13 @@ fn label_one(provider: &mut dyn Provider, prepared: &Prepared<'_>, index: usize)
     (labeled, started.elapsed().as_secs_f64() * 1000.0)
 }
 
-struct Started {
-    provider: Box<dyn Provider>,
-    label: String,
+pub(super) struct Started {
+    pub(super) provider: Box<dyn Provider>,
+    pub(super) label: String,
     llama_server: Option<String>,
 }
 
-fn start(spec: &Spec, sidecar: Option<&Path>) -> Result<Started, String> {
+pub(super) fn start(spec: &Spec, sidecar: Option<&Path>) -> Result<Started, String> {
     match spec {
         Spec::Apple => {
             let path =

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use openrize_core::activity::{ActivityStore, LOCKED};
+use openrize_core::activity::{ActivityStore, APPROVED_OVERLAP, LOCKED};
 use openrize_core::protocol::DRY_RUN_UNSUPPORTED;
 use serde_json::{json, Value};
 
@@ -388,6 +388,74 @@ fn a_preview_resolves_references_like_the_real_command() {
         assert_eq!((preview.0.as_str(), preview.2), (code, 1), "{args:?}");
         assert_eq!(preview, store.fail(&real), "{args:?}");
     }
+}
+
+#[test]
+fn an_entry_add_preview_reports_the_minutes_it_would_take() {
+    let store = Store::new();
+    let seed = seed(&store);
+    let before = store.snapshot();
+    let add = [
+        "entries",
+        "add",
+        "--from",
+        "2026-09-01T11:30",
+        "--to",
+        "2026-09-01T12:30",
+        "-d",
+        "Chat",
+        "--project",
+        "solo",
+        "--category",
+        "admin",
+        "--pending",
+    ];
+    let preview = store.dry(&add);
+    assert_eq!(preview["operation"], "entryCreate");
+    assert_eq!(preview["refused"], Value::Null);
+    assert_eq!(preview["entry"]["review"], true);
+    assert_eq!(
+        preview["taken"],
+        json!([{ "id": seed.pending, "description": "Work", "status": "pending", "ms": 1_800_000 }])
+    );
+    assert_eq!(store.snapshot(), before);
+
+    let refused = store.dry(&[
+        "entries",
+        "add",
+        "--from",
+        "2026-09-01T09:30",
+        "--to",
+        "2026-09-01T10:30",
+        "-d",
+        "Chat",
+    ]);
+    assert_eq!(refused["refused"]["message"], APPROVED_OVERLAP);
+    assert_eq!(refused["taken"], json!([]));
+    assert_eq!(store.snapshot(), before);
+
+    let added = store.ok(&add);
+    assert_eq!(added["status"], "pending");
+    assert_ne!(store.snapshot(), before);
+}
+
+#[test]
+fn a_timer_start_or_pause_preview_names_the_timers_it_would_change() {
+    let store = Store::new();
+    seed(&store);
+    store.ok(&["timers", "new", "Reading"]);
+    let before = store.snapshot();
+    let start = store.dry(&["timers", "start", "deep"]);
+    assert_eq!(start["operation"], "timerStart");
+    assert_eq!(start["timers"][0]["label"], "Deep work");
+    assert_eq!(start["timers"][0]["changes"], false);
+    let start = store.dry(&["timers", "start", "reading"]);
+    assert_eq!(start["timers"][0]["changes"], true);
+    let pause = store.dry(&["timers", "pause", "deep"]);
+    assert_eq!(pause["operation"], "timerPause");
+    assert_eq!(pause["timers"][0]["running"], true);
+    assert_eq!(pause["timers"][0]["changes"], true);
+    assert_eq!(store.snapshot(), before);
 }
 
 #[test]

@@ -221,6 +221,7 @@ mod approval_lock;
 #[cfg(test)]
 mod break_regressions;
 mod claim;
+pub use claim::Taken;
 mod deletions;
 pub use deletions::{CategoryPreview, DeletionPreview};
 mod history;

@@ -566,6 +566,51 @@ impl TimerStore {
         self.snapshot()
     }
 
+    pub fn discard_run(&mut self, id: &str, started_at: u64) -> Result<Vec<Timer>, String> {
+        let timer = self.find(id)?;
+        if timer.started_at != Some(started_at) {
+            return Err(format!(
+                "{} has changed since, so it was left as it is",
+                timer.label
+            ));
+        }
+        self.conn
+            .execute(
+                "UPDATE timers SET started_at = NULL WHERE id = ?1",
+                params![id],
+            )
+            .map_err(|error| error.to_string())?;
+        self.snapshot()
+    }
+
+    pub fn reopen_run(&mut self, id: &str, segment_id: i64) -> Result<Vec<Timer>, String> {
+        let timer = self.find(id)?;
+        let segment = timer
+            .segments
+            .iter()
+            .find(|segment| segment.id == segment_id)
+            .ok_or_else(|| unknown_segment(segment_id))?;
+        if timer.is_running() {
+            return Err(format!(
+                "{} is running again, so it was left as it is",
+                timer.label
+            ));
+        }
+        let tx = self.conn.transaction().map_err(|error| error.to_string())?;
+        tx.execute(
+            "DELETE FROM timer_segments WHERE id = ?1 AND timer_id = ?2",
+            params![segment_id, id],
+        )
+        .map_err(|error| error.to_string())?;
+        tx.execute(
+            "UPDATE timers SET started_at = ?1 WHERE id = ?2",
+            params![segment.started_at as i64, id],
+        )
+        .map_err(|error| error.to_string())?;
+        tx.commit().map_err(|error| error.to_string())?;
+        self.snapshot()
+    }
+
     pub fn save_state(&mut self, id: &str) -> Result<TimerSavedState, String> {
         let now = now_epoch_ms();
         self.save_state_at(id, now)
@@ -822,6 +867,25 @@ mod tests {
         assert_eq!(paused.elapsed_at(900_000), shown);
         assert_eq!(paused.segments[0].started_at, 50_000);
         assert_eq!(paused.segments[0].ended_at, 53_250);
+    }
+
+    #[test]
+    fn a_run_can_be_discarded_or_reopened_as_if_it_never_changed() {
+        let mut store = store("undo-a-run");
+        let id = store.create_at("Stopwatch", 1_000).unwrap()[0].id.clone();
+        store.start_at(&id, 10_000).unwrap();
+        store.pause_at(&id, 20_000).unwrap();
+        store.start_at(&id, 30_000).unwrap();
+        assert!(store.discard_run(&id, 29_000).is_err());
+        let discarded = store.discard_run(&id, 30_000).unwrap().remove(0);
+        assert!(!discarded.is_running());
+        assert_eq!(discarded.accumulated_ms, 10_000);
+
+        let segment = discarded.segments[0].id;
+        let reopened = store.reopen_run(&id, segment).unwrap().remove(0);
+        assert_eq!(reopened.started_at, Some(10_000));
+        assert!(reopened.segments.is_empty());
+        assert!(store.reopen_run(&id, segment).is_err());
     }
 
     #[test]

@@ -18,6 +18,7 @@ import {
   Tabs,
 } from "../components/Page";
 import { Picker, type PickerOption } from "../components/Picker";
+import { Spinner } from "../components/Spinner";
 import { Tooltip } from "../components/Tooltip";
 import { useCatalog } from "../hooks/useCatalog";
 import { describeUpdate, useChangeToast } from "../hooks/useChangeToast";
@@ -1154,12 +1155,7 @@ function TimesheetRow({
         {formatTime(entry.startedAt)}
       </span>
       <span className="flex min-w-0 items-center gap-1.5">
-        {inFlight && (
-          <span
-            className="size-3 shrink-0 animate-spin rounded-full border-2 border-fg-ghost border-t-fg-soft"
-            aria-hidden="true"
-          />
-        )}
+        {inFlight && <Spinner size="sm" tone="muted" />}
         {editing ? (
           <input
             // biome-ignore lint/a11y/noAutofocus: opened by a click to type into.

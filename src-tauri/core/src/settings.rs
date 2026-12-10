@@ -464,6 +464,7 @@ pub struct Settings {
     pub size_mode: SizeMode,
     pub close_behavior: CloseBehavior,
     pub tray_enabled: bool,
+    pub open_on_ai: bool,
     pub retention_days: u32,
     pub ai_suggest: AiSuggest,
     pub ai_llm: AiLlm,
@@ -488,6 +489,7 @@ impl Default for Settings {
             size_mode: SizeMode::default(),
             close_behavior: CloseBehavior::Hide,
             tray_enabled: true,
+            open_on_ai: false,
             retention_days: 0,
             ai_suggest: AiSuggest::CategoryProject,
             ai_llm: AiLlm::default(),
@@ -955,6 +957,7 @@ mod tests {
                     size_mode: SizeMode::VeryRelaxed,
                     close_behavior: CloseBehavior::Quit,
                     tray_enabled: false,
+                    open_on_ai: true,
                     retention_days: 30,
                     ai_suggest: AiSuggest::Category,
                     ai_llm: AiLlm::Local,
@@ -998,6 +1001,7 @@ mod tests {
         assert_eq!(reloaded.size_mode, SizeMode::VeryRelaxed);
         assert_eq!(reloaded.close_behavior, CloseBehavior::Quit);
         assert!(!reloaded.tray_enabled);
+        assert!(reloaded.open_on_ai);
         assert_eq!(reloaded.retention_days, 30);
         assert_eq!(reloaded.ai_suggest, AiSuggest::Category);
         assert_eq!(reloaded.ai_llm, AiLlm::Local);

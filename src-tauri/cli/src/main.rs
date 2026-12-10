@@ -40,7 +40,7 @@ struct Args {
     /// Confirm deletions and resets without asking
     #[arg(long, short = 'y', global = true)]
     yes: bool,
-    /// Show what a delete, reset or rebuild would change, and change nothing
+    /// Show what a delete, reset, rebuild, entries add or timers start/pause would change, and change nothing
     #[arg(long, global = true)]
     dry_run: bool,
     /// Another app data directory, such as a dev build's
@@ -340,6 +340,9 @@ enum EntriesCommand {
         category: Option<String>,
         #[arg(long)]
         billable: Option<bool>,
+        /// Keep the entry pending in the review queue instead of approving it
+        #[arg(long)]
+        pending: bool,
     },
     /// Change one or more entries; `none` clears a project or category
     Edit {
@@ -671,9 +674,14 @@ fn previewable(command: Option<&Command>) -> bool {
         command,
         Some(
             Command::Timers {
-                command: TimersCommand::Reset { .. } | TimersCommand::Rm { .. }
+                command: TimersCommand::Reset { .. }
+                    | TimersCommand::Rm { .. }
+                    | TimersCommand::Start { .. }
+                    | TimersCommand::Pause { .. }
             } | Command::Entries {
-                command: EntriesCommand::Rm { .. } | EntriesCommand::Rebuild { .. }
+                command: EntriesCommand::Rm { .. }
+                    | EntriesCommand::Rebuild { .. }
+                    | EntriesCommand::Add { .. }
             } | Command::Projects {
                 command: ProjectsCommand::Rm { .. }
             } | Command::Clients {
@@ -718,7 +726,7 @@ fn run(args: &Args) -> Result<Outcome, Response> {
             confirm(args.yes, question)
         }
     };
-    let destructive = |operation: Operation| {
+    let previewed = |operation: Operation| {
         ask(if args.dry_run {
             Operation::Preview {
                 operation: Box::new(operation),
@@ -805,15 +813,15 @@ fn run(args: &Args) -> Result<Outcome, Response> {
             TimersCommand::New { label } => ask(Operation::TimerCreate {
                 label: label.clone(),
             }),
-            TimersCommand::Start { timer } => ask(Operation::TimerStart {
+            TimersCommand::Start { timer } => previewed(Operation::TimerStart {
                 timer: timer.clone(),
             }),
-            TimersCommand::Pause { timer } => ask(Operation::TimerPause {
+            TimersCommand::Pause { timer } => previewed(Operation::TimerPause {
                 timer: timer.clone(),
             }),
             TimersCommand::Reset { timer } => {
                 confirm(&format!("Reset timer \"{timer}\" to zero?"))?;
-                destructive(Operation::TimerReset {
+                previewed(Operation::TimerReset {
                     timer: timer.clone(),
                 })
             }
@@ -823,7 +831,7 @@ fn run(args: &Args) -> Result<Outcome, Response> {
             }),
             TimersCommand::Rm { timer } => {
                 confirm(&format!("Delete timer \"{timer}\"?"))?;
-                destructive(Operation::TimerDelete {
+                previewed(Operation::TimerDelete {
                     timer: timer.clone(),
                 })
             }
@@ -916,7 +924,8 @@ fn run(args: &Args) -> Result<Outcome, Response> {
                 project,
                 category,
                 billable,
-            } => ask(Operation::EntryCreate {
+                pending,
+            } => previewed(Operation::EntryCreate {
                 entry: NewTimeEntry {
                     started_at: time(from)?,
                     ended_at: dates::instant(to, true, today).map_err(invalid)?,
@@ -924,7 +933,7 @@ fn run(args: &Args) -> Result<Outcome, Response> {
                     category_id: category.clone(),
                     project_id: project.clone(),
                     billable: *billable,
-                    review: false,
+                    review: *pending,
                 },
             }),
             EntriesCommand::Edit {
@@ -1019,7 +1028,7 @@ fn run(args: &Args) -> Result<Outcome, Response> {
                     "Delete {count} {}?",
                     if count == 1 { "entry" } else { "entries" }
                 ))?;
-                destructive(Operation::EntriesDelete {
+                previewed(Operation::EntriesDelete {
                     entries: entries.clone(),
                 })
             }
@@ -1028,7 +1037,7 @@ fn run(args: &Args) -> Result<Outcome, Response> {
                 confirm(
                     "Rebuild entries from recorded activity? Edits to automatic entries in this range are replaced.",
                 )?;
-                destructive(Operation::EntriesRebuild { from, to })
+                previewed(Operation::EntriesRebuild { from, to })
             }
             EntriesCommand::Export {
                 format,
@@ -1159,7 +1168,7 @@ fn run(args: &Args) -> Result<Outcome, Response> {
             }),
             ProjectsCommand::Rm { project } => {
                 confirm(&format!("Delete project \"{project}\"?"))?;
-                destructive(Operation::ProjectDelete {
+                previewed(Operation::ProjectDelete {
                     project: project.clone(),
                 })
             }
@@ -1198,7 +1207,7 @@ fn run(args: &Args) -> Result<Outcome, Response> {
             }),
             ClientsCommand::Rm { client: reference } => {
                 confirm(&format!("Delete client \"{reference}\"?"))?;
-                destructive(Operation::ClientDelete {
+                previewed(Operation::ClientDelete {
                     client: reference.clone(),
                 })
             }
@@ -1241,7 +1250,7 @@ fn run(args: &Args) -> Result<Outcome, Response> {
             }),
             CategoriesCommand::Rm { category } => {
                 confirm(&format!("Delete category \"{category}\"?"))?;
-                destructive(Operation::CategoryDelete {
+                previewed(Operation::CategoryDelete {
                     category: category.clone(),
                 })
             }

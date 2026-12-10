@@ -555,6 +555,9 @@ export interface EntryFilters {
 
 export type Route =
   | {
+      name: "ai";
+    }
+  | {
       name: "calendar";
       scale?: CalendarScale;
       date?: string;

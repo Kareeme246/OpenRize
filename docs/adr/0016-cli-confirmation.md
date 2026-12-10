@@ -12,7 +12,7 @@ Some `rize` commands reset, delete or rebuild data. A person at a terminal shoul
 
 - `confirm` in `src-tauri/cli/src/main.rs` asks `[y/N]` only when stdin and stderr are both terminals. Anywhere else, only `--yes` goes ahead; without it the command fails and asks for `--yes`.
 - A dry run (`--dry-run`) never asks: it changes nothing. A destructive command sends `Operation::Preview` wrapping the operation instead of the operation itself.
-- `Operation::Preview` (`src-tauri/core/src/protocol.rs`) reports what the wrapped operation would change, without changing anything. Only operations `rize` confirms (timer resets and deletes, entry deletes, rebuilds and the like) can be previewed; any other operation, or a preview of a preview, is `INVALID_ARGUMENT` (`Context::preview` in `src-tauri/core/src/rpc.rs`).
+- `Operation::Preview` (`src-tauri/core/src/protocol.rs`) reports what the wrapped operation would change, without changing anything. Operations `rize` confirms (timer resets and deletes, entry deletes, rebuilds and the like) can be previewed, and so can the three the AI page proposes (`entries add`, `timers start`, `timers pause`, ADR 0062); any other operation, or a preview of a preview, is `INVALID_ARGUMENT` (`Context::preview` in `src-tauri/core/src/rpc.rs`).
 
 ## Consequences
 

@@ -14,6 +14,9 @@ interface AddTimeSheetProps {
   initialStartMs?: number;
   initialEndMs?: number;
   initialDescription?: string;
+  initialProjectId?: string;
+  initialCategoryId?: string;
+  initialBillable?: boolean;
   categories: Category[];
   projects: Project[];
   onClose: () => void;
@@ -32,6 +35,9 @@ export function AddTimeSheet({
   initialStartMs,
   initialEndMs,
   initialDescription = "",
+  initialProjectId = "",
+  initialCategoryId = "",
+  initialBillable = false,
   categories,
   projects,
   onClose,
@@ -47,9 +53,9 @@ export function AddTimeSheet({
   );
   const [end, setEnd] = useState(initialEnd.toTimeString().slice(0, 5));
   const [description, setDescription] = useState(initialDescription);
-  const [categoryId, setCategoryId] = useState("");
-  const [projectId, setProjectId] = useState("");
-  const [billable, setBillable] = useState(false);
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
+  const [projectId, setProjectId] = useState(initialProjectId);
+  const [billable, setBillable] = useState(initialBillable);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const showToast = useToast();

@@ -18,7 +18,14 @@ To cut a release:
    git commit -m "docs: update changelog for vX.Y.Z"
    ```
    `CHANGELOG.md` is generated from git history; do not edit it by hand.
-2. Push the release commit to `main`. In GitHub Actions, run the `Release`
+2. Write the user-facing notes for this version in `docs/releases/<version>.md`
+   (`docs/releases/README.md` says what belongs there), and commit them with the
+   changelog. That file becomes the published release body, which is the app's
+   **What's new** panel, and the updater's `notes`. Without it the workflow
+   generates the body from commit messages, so a release can still ship, but the
+   body then reads like a commit list. A published release is immutable, so edit
+   the file before dispatching, never after.
+3. Push the release commit to `main`. In GitHub Actions, run the `Release`
    workflow on `main` with `version` set to `X.Y.Z` (without `v`). Dispatched
    from any other branch or tag, it skips every job and releases nothing. It must
    match `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`,
@@ -26,13 +33,15 @@ To cut a release:
    (`./scripts/bump-version.sh` updates them all). The workflow creates the tag
    or verifies an existing tag points at that commit, and refuses an existing
    GitHub release to avoid mixing asset sets.
-3. Select `macos_arm` (default on), `windows` (default off), and `scope`
+4. Select `macos_arm` (default on), `windows` (default off), and `scope`
    (`standard` by default; `comprehensive` also includes the zipped macOS
    `.app`). At least one platform must be selected. Leave `r2` off for the
    existing GitHub-releases-only path, or turn it on to also update the
    website's installers after the GitHub release is published (setup below).
-4. Watch the `Release` workflow. It uses `cliff.toml` for release notes and
-   publishes precisely the selected platforms' assets and `latest.json`.
+5. Watch the `Release` workflow. It publishes `docs/releases/<version>.md` as the
+   release body when that file exists and `cliff.toml`'s generated notes when it
+   does not, and publishes precisely the selected platforms' assets and
+   `latest.json`.
    macOS includes the signed, notarized `.dmg` and updater's
    `openrize.app.tar.gz`; Windows includes the unsigned NSIS installer. Both
    updater artifacts have minisign signatures, and so does the `.dmg` (from

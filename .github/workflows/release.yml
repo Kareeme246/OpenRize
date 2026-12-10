@@ -146,10 +146,19 @@ jobs:
           echo "$GIT_CLIFF_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
 
-      - name: Generate release notes
+      - name: Select release notes
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          "$RUNNER_TEMP/git-cliff-${GIT_CLIFF_VERSION}/git-cliff" --config cliff.toml \
-            --latest --strip header --output release-notes.md
+          notes="docs/releases/${VERSION}.md"
+          if [[ -f "$notes" ]] && grep --quiet '[^[:space:]]' "$notes"; then
+            cp "$notes" release-notes.md
+            printf 'release notes: %s\n' "$notes"
+          else
+            "$RUNNER_TEMP/git-cliff-${GIT_CLIFF_VERSION}/git-cliff" --config cliff.toml \
+              --latest --strip header --output release-notes.md
+            printf 'release notes: generated, no %s\n' "$notes"
+          fi
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:

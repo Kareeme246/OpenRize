@@ -66,3 +66,6 @@ To add one, take the next number and follow the shape in `.agents/skills/delete-
 | [0058](0058-tauri-events.md) | Tauri events are subscribed through useTauriEvent |
 | [0059](0059-webview-quirks.md) | Layout and CSS work around known WebKit and Chromium quirks |
 | [0060](0060-design-tokens.md) | Colours come from semantic tokens and a name-hashed palette |
+| [0061](0061-shared-colour-swatches.md) | Project and category colours are one shared swatch set |
+| [0062](0062-ai-chat-commands.md) | The AI chat proposes rize commands from copied words and Rust decides every value |
+| [0063](0063-release-notes.md) | Release notes are a committed file per version and the generated body is the fallback |

@@ -144,7 +144,7 @@ function wideBudget(
       titleLine: LINE.titleCompact,
       base: LINE.titleCompact + 2 + Math.max(chipRow, LINE.timeCompact),
       chips,
-      rowItems: 1 + chips + (hasStatus ? 1 : 0),
+      rowItems: 1 + chips,
       rowLine: Math.max(chipRow, LINE.timeCompact),
       rowGap: 2,
     });
@@ -285,11 +285,16 @@ export function EntryBlock({
     </Tooltip>
   );
   const status = (
-    <span className="ml-auto shrink-0 font-semibold text-[10px]">
+    <span className="ml-auto min-w-0 max-w-full shrink-0 truncate font-semibold text-[10px]">
       {state === "needsYou" && (
         <span className="text-fg-soft">
           {BAND_LABEL.low}
-          {confidence !== undefined && ` · ${percent(confidence)}`}
+          {confidence !== undefined && (
+            <span className="hidden @[6rem]:inline">
+              {" "}
+              · {percent(confidence)}
+            </span>
+          )}
         </span>
       )}
       {state === "pending" && confidence !== undefined && band && (
@@ -356,6 +361,7 @@ export function EntryBlock({
         type="button"
         onClick={() => onSelect(entry.id)}
         aria-label={`${description}, ${timeText}`}
+        data-entry-id={entry.id}
         className={`calendar-entry @container absolute cursor-pointer select-none overflow-hidden border text-left transition-all ${
           narrow ? "right-1 left-0.5" : "right-4 left-0"
         } ${(narrow ? NARROW_DENSITY_CLASSES : DENSITY_CLASSES)[density]} ${
@@ -409,7 +415,7 @@ export function EntryBlock({
                 <div className="flex items-center gap-1.5 font-semibold text-[11.5px] text-fg-strong leading-[17.25px]">
                   {title}
                   {approvedMark}
-                  {height < 40 && status}
+                  {status}
                 </div>
                 {height >= 40 && (
                   <div
@@ -419,7 +425,6 @@ export function EntryBlock({
                   >
                     <span className="shrink-0">{timeText}</span>
                     {chips}
-                    {status}
                   </div>
                 )}
               </div>

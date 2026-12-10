@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { EmptyState } from "../../components/Page";
 import { Tooltip } from "../../components/Tooltip";
 import { type BreakEntry, breakEnd, takenBreaks } from "../../lib/breaks";
@@ -63,6 +69,7 @@ export function DayView({
   const savedViewport = useRef(readViewport(viewportKey));
   const initialized = useRef(false);
   const [height, setHeight] = useState(0);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const [hourHeight, setHourHeight] = useState(120);
   const [draft, setDraft] = useState<{ start: number; end: number } | null>(
     null,
@@ -98,15 +105,30 @@ export function DayView({
   useLayoutEffect(() => {
     const element = viewport.current;
     if (!element) return;
-    const resize = (): void =>
+    const resize = (): void => {
       setHeight(
         element.clientHeight - (header.current?.offsetHeight ?? 0) - 32,
       );
+      setHeaderHeight(header.current?.offsetHeight ?? 0);
+    };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     resize();
     return () => observer.disconnect();
   }, []);
+
+  const reveal = useCallback((id: string | undefined): void => {
+    if (!id) return;
+    viewport.current
+      ?.querySelector(`[data-entry-id="${id}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, []);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  useEffect(() => {
+    if (!initialized.current) return;
+    reveal(selectedId);
+  }, [selectedId, reveal]);
 
   const nowHours = useRef<number | null>(null);
   nowHours.current = showNow ? nowOffset : null;
@@ -129,9 +151,10 @@ export function DayView({
     const frame = window.requestAnimationFrame(() => {
       initialized.current = true;
       element.scrollTop = initialTop;
+      reveal(selectedIdRef.current);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [dayStart, height]);
+  }, [dayStart, height, reveal]);
 
   useEffect(() => {
     const element = viewport.current;
@@ -222,6 +245,7 @@ export function DayView({
           onEmpty();
       }}
       className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+      style={{ scrollPaddingTop: headerHeight }}
     >
       <div
         ref={header}

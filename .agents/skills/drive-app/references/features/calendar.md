@@ -9,7 +9,7 @@ rize: ["rize entries list", "rize entries add", "rize entries unapprove", "rize 
 reach-macos: partial
 reach-windows: partial
 reach-rize: partial
-verified: never
+verified: 2026-12-09 macos-drive
 ---
 
 # Calendar
@@ -24,7 +24,7 @@ The Calendar is the app's home page (the first route, and what the sidebar's Cal
 - range-summary: the right panel when no entry is open: Work hours against the daily or weekly target, Time by category, and Top apps (Day only).
 - date-navigation: Previous/Next step, a Today button, and the Day, Week, Month scale control.
 - review-mode: the "Review N pending" button or the R key starts a queue of pending entries and steps through them; "All caught up" when the queue is empty.
-- select-and-step: click a block, or press J and K, to open an entry in the docked panel.
+- select-and-step: click a block, or press J and K, to open an entry in the docked panel; the day view scrolls the selected block under its header when the selection is off screen, so a block opened by J, K, review mode or `rize app open --review` is never left out of sight.
 - quick-add: dragging on the empty timeline (or pressing Enter on the "Drag to add a session" control) creates an "Untitled session" left pending for review.
 - delete-shortcut: Backspace or Delete deletes the selected entry (approved entries refuse).
 - empty-and-error-states: "No entries recorded for this day", "Nothing here yet" on a future day, and an inline error with Retry.
@@ -86,6 +86,15 @@ scripts/app-drive.sh key j
 scripts/app-drive.sh key k
 ```
 
+Stepping to a block that is off screen scrolls the day view to it:
+
+```bash
+scripts/app-drive.sh rize -- entries add --from 2026-10-28T06:00 --to 2026-10-28T06:15 -d "Early standup"
+scripts/app-drive.sh click "Write the report"
+scripts/app-drive.sh key k
+scripts/app-drive.sh shot --out /tmp/calendar-reveal.png
+```
+
 Open a day from the month grid by its date label (the cell label is "Wednesday, October 28: 1h 45m", so the weekday and date are the stable part):
 
 ```bash
@@ -117,6 +126,8 @@ Cheapest first; a PASS needs the first item for the behaviour under test, plus t
 - A seeded entry is drawn: `tree` lists a button named like "Write the report, 9:00 AM" followed by the end time and duration, and the Category lane lists a button named "Coding".
 - Range summary: `tree` shows "Work hours", "Time by category" and, for a day, "Top apps" only when segments of at least a minute exist (a seeded-only session has none, so its absence is expected).
 - Review mode: `wait "Review entry"` plus the "1 of 1" position text; after the last accept `wait "All caught up"`.
+- Selection reveal: after `key k` to an entry outside the visible hours, `shot` shows the selected block below the header with the ring, not an empty stretch of timeline.
+- The "Needs you" status inside a block is never cut: `shot` at the default window shows the whole label, with the confidence percent dropped only when the block itself is too narrow for it.
 - Data effects: `scripts/app-drive.sh rize -- --json entries list --from today` and check `data.entries[].status` (`pending` or `approved`) and `approvedBy`.
 - Visual layout (block density, hatching for pending, the now line, the activity strip): `scripts/app-drive.sh shot`.
 

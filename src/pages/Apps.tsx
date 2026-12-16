@@ -39,7 +39,7 @@ export function Apps() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
   useTauriEvent(api.ACTIVITY_CHANGED, () => {
     void api

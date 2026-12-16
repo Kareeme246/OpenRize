@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Toggle } from "../../components/SegmentedControl";
+import { writeLocal } from "../../lib/localStore";
 import { HAS_PERMISSIONS } from "../../lib/platform";
 import { DevToolsSetting } from "./DevToolsSetting";
 import { SettingGroup, SettingRow } from "./SettingParts";
@@ -15,9 +16,7 @@ function readAdvancedDeveloperMode(): boolean {
 }
 
 function writeAdvancedDeveloperMode(on: boolean): void {
-  try {
-    window.localStorage.setItem(ADVANCED_DEVELOPER_MODE_KEY, on ? "1" : "0");
-  } catch {}
+  writeLocal(ADVANCED_DEVELOPER_MODE_KEY, on ? "1" : "0");
 }
 
 export function DeveloperSection() {

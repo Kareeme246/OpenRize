@@ -2,6 +2,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useState } from "react";
 import { llmUnavailableReason } from "../hooks/useAiStatus";
 import { describeError } from "../lib/api";
+import { writeLocal } from "../lib/localStore";
 import type { AiStatus } from "../lib/types";
 
 const APPLE_INTELLIGENCE_SETTINGS =
@@ -34,9 +35,7 @@ export function AiEngineBanner({ status }: { status: AiStatus | null }) {
 
   const dismiss = (): void => {
     setDismissed(reason);
-    try {
-      window.localStorage.setItem(DISMISS_KEY, reason);
-    } catch {}
+    writeLocal(DISMISS_KEY, reason);
   };
 
   return (

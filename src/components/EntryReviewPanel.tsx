@@ -66,19 +66,25 @@ const EVENT_LABELS: Record<string, string> = {
   auto_approved: "Auto-approved",
 };
 
+function payloadAction(raw: EntryEvent["payload"]): string {
+  try {
+    const payload: unknown = JSON.parse(raw ?? "{}");
+    if (
+      typeof payload === "object" &&
+      payload !== null &&
+      "action" in payload &&
+      typeof payload.action === "string"
+    )
+      return payload.action.toLowerCase();
+  } catch {
+    return "change";
+  }
+  return "change";
+}
+
 function eventLabel(event: EntryEvent): string {
   if (event.kind === "undone" || event.kind === "redone") {
-    let action = "change";
-    try {
-      const payload: unknown = JSON.parse(event.payload ?? "{}");
-      if (
-        typeof payload === "object" &&
-        payload !== null &&
-        "action" in payload &&
-        typeof payload.action === "string"
-      )
-        action = payload.action.toLowerCase();
-    } catch {}
+    const action = payloadAction(event.payload);
     return `${event.kind === "undone" ? "Undid" : "Redid"} ${action}`;
   }
   return EVENT_LABELS[event.kind] ?? event.kind;

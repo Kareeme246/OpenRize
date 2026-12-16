@@ -192,7 +192,7 @@ export function Calendar({ route, navigate }: CalendarProps) {
   }, [scale, startMs, endMs, refresh]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   useTauriEvent(api.ENTRIES_CHANGED, () => void refresh());

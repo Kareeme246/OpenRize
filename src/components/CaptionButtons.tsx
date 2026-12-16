@@ -124,7 +124,7 @@ export function CaptionButtons() {
       if (!frame) frame = requestAnimationFrame(send);
     };
 
-    let stopWatchingScale = () => {};
+    let stopWatchingScale = (): void => undefined;
     const watchScale = () => {
       const query = window.matchMedia(
         `(resolution: ${window.devicePixelRatio}dppx)`,

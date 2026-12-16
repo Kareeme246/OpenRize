@@ -75,7 +75,7 @@ export function useEntryReview(initialId?: string): EntryReview {
   useEffect(() => {
     setError(null);
     setSplitting(null);
-    load(selectedId);
+    void load(selectedId);
   }, [selectedId, load]);
 
   useEffect(() => {

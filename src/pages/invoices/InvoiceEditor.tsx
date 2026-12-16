@@ -111,7 +111,7 @@ export function InvoiceEditor({
     if (started.current || !clientReady) return;
     started.current = true;
     const { invoiceId: existing, compose: start } = initial.current;
-    (async () => {
+    void (async () => {
       try {
         const loadedProfile = await api.getInvoiceProfile();
         setProfile(loadedProfile);

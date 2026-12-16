@@ -224,8 +224,8 @@ interface EntryBlockProps {
   top: number;
   height: number;
   selected: boolean;
-  category?: Category;
-  project?: Project;
+  category?: Category | undefined;
+  project?: Project | undefined;
   narrow?: boolean;
   onSelect: (id: string) => void;
   now?: number;

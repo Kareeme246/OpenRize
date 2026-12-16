@@ -21,7 +21,7 @@ import {
 
 interface TimersProps {
   api?: TimersApi;
-  revealTimer?: { id: string };
+  revealTimer?: { id: string } | undefined;
 }
 
 const INSERTION_LINE =
@@ -67,8 +67,11 @@ export function Timers({ api: propApi, revealTimer }: TimersProps = {}) {
     const ids = sections.sections.map((section) => section.id);
     const from = ids.indexOf(id);
     const to = from + delta;
-    if (from < 0 || to < 0 || to >= ids.length) return;
-    [ids[from], ids[to]] = [ids[to], ids[from]];
+    const moving = ids[from];
+    const other = ids[to];
+    if (moving === undefined || other === undefined) return;
+    ids[from] = other;
+    ids[to] = moving;
     sections.reorder(ids);
   };
 
@@ -80,7 +83,7 @@ export function Timers({ api: propApi, revealTimer }: TimersProps = {}) {
     (sum, timer) => sum + elapsedMs(timer, api.now),
     0,
   );
-  const loose = lists[0].timers;
+  const loose = lists[0]?.timers ?? [];
   const error = api.error ?? sections.error;
 
   const card = (timer: Timer, index: number, of: Timer[]) => (

@@ -7,12 +7,12 @@ interface SidebarProps {
   currentRoute: Route;
   onNavigate: (route: Route) => void;
   pendingCount?: number;
-  currentApp?: string;
+  currentApp?: string | undefined;
   captureEnabled?: boolean;
   trackingActive?: boolean;
   onToggleCapture?: () => void;
-  onBreak?: { label: string; remainingMs: number };
-  updateVersion?: string;
+  onBreak?: { label: string; remainingMs: number } | undefined;
+  updateVersion?: string | undefined;
   onOpenUpdate?: () => void;
   collapsed?: boolean;
 }

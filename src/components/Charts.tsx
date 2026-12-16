@@ -380,8 +380,9 @@ function hourTicks(maxMs: number): number[] {
   for (let hours = 0; hours <= maxHours + step * 0.001; hours += step) {
     ticks.push(hours * 3_600_000);
   }
-  if (ticks[ticks.length - 1] < maxMs) {
-    ticks.push(ticks[ticks.length - 1] + step * 3_600_000);
+  const last = ticks[ticks.length - 1] ?? 0;
+  if (last < maxMs) {
+    ticks.push(last + step * 3_600_000);
   }
   return ticks;
 }
@@ -458,8 +459,8 @@ export function StackedColumns({
                 <div
                   className="flex w-full max-w-6 flex-col-reverse overflow-hidden rounded-t"
                   style={{
-                    height: `${(totals[index] / top) * 100}%`,
-                    gap: totals[index] > 0 ? GAP_PX : 0,
+                    height: `${((totals[index] ?? 0) / top) * 100}%`,
+                    gap: (totals[index] ?? 0) > 0 ? GAP_PX : 0,
                   }}
                 >
                   {column.slices

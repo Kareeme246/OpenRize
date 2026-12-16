@@ -79,12 +79,12 @@ export interface PickerProps<T extends string | number> {
   options: PickerItem<T>[];
   onChange: (value: T) => void;
   placeholder?: string;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   variant?: "field" | "filter" | "compact" | "inline";
   className?: string;
   buttonClassName?: string;
   color?: string;
-  displayColor?: string;
+  displayColor?: string | undefined;
   icon?: ReactNode;
 }
 

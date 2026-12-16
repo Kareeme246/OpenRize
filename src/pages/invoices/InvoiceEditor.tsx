@@ -40,8 +40,10 @@ import { ProfileSheet } from "./ProfileSheet";
 import { TimePicker } from "./TimePicker";
 
 interface InvoiceEditorProps {
-  invoiceId?: string;
-  compose?: { clientId?: string; projectId?: string };
+  invoiceId?: string | undefined;
+  compose?:
+    | { clientId?: string | undefined; projectId?: string | undefined }
+    | undefined;
   catalog: Catalog;
   onSaved: (id: string) => void;
   onFinalized: (id: string) => void;

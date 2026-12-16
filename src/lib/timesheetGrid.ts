@@ -76,7 +76,7 @@ interface Builder {
   entries: TimeEntry[];
 }
 
-const emptyCell = (): SheetCell => ({ ms: 0, reviewMs: 0, review: 0 });
+export const emptyCell = (): SheetCell => ({ ms: 0, reviewMs: 0, review: 0 });
 
 function builder(key: string, width: number): Builder {
   return {
@@ -97,10 +97,12 @@ function add(
 ): void {
   target.entries.push(entry);
   if (review) target.reviewIds.add(entry.id);
-  for (let day = 0; day < edges.length - 1; day++) {
-    const ms = overlap(entry, edges[day], edges[day + 1]);
+  for (const [day, cell] of target.days.entries()) {
+    const start = edges[day];
+    const end = edges[day + 1];
+    if (start === undefined || end === undefined) continue;
+    const ms = overlap(entry, start, end);
     if (ms === 0) continue;
-    const cell = target.days[day];
     cell.ms += ms;
     target.ms += ms;
     if (review) {
@@ -138,11 +140,13 @@ export function buildSheet(
     }
   >();
   const sheet = builder("sheet", width);
+  const rangeStart = edges[0] ?? Number.POSITIVE_INFINITY;
+  const rangeEnd = edges[width] ?? Number.NEGATIVE_INFINITY;
   for (const entry of entries) {
     if (
       entry.endedAt <= entry.startedAt ||
-      entry.endedAt <= edges[0] ||
-      entry.startedAt >= edges[width]
+      entry.endedAt <= rangeStart ||
+      entry.startedAt >= rangeEnd
     )
       continue;
     const rowKey =

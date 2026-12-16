@@ -9,7 +9,7 @@ export function PageHeader({
   children,
 }: {
   title: string;
-  crumb?: string;
+  crumb?: string | undefined;
   children?: ReactNode;
 }) {
   return (
@@ -183,7 +183,7 @@ export function StatCard({
   value: string;
   sub?: ReactNode;
   active?: boolean;
-  tone?: "review" | "accent" | "danger";
+  tone?: "review" | "accent" | "danger" | undefined;
   large?: boolean;
   onClick?: () => void;
   children?: ReactNode;
@@ -271,8 +271,8 @@ export function EmptyState({
   action,
 }: {
   title: string;
-  hint?: string;
-  action?: ReactNode;
+  hint?: string | undefined;
+  action?: ReactNode | undefined;
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-1 px-6 py-12 text-center">
@@ -288,7 +288,7 @@ export function InlineError({
   onRetry,
 }: {
   message: string;
-  onRetry?: () => void;
+  onRetry?: (() => void) | undefined;
 }) {
   return (
     <div

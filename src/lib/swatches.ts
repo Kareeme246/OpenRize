@@ -53,7 +53,7 @@ export function hsvToHex({ h, s, v }: Hsv): string {
 export function hexToHsv(hex: string, fallback: Hsv): Hsv {
   const rgb = rgbOf(hex);
   if (rgb === null) return fallback;
-  const [r, g, b] = rgb.map((value) => value / 255);
+  const [r, g, b] = [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255];
   const max = Math.max(r, g, b);
   const delta = max - Math.min(r, g, b);
   let h = 0;
@@ -69,14 +69,14 @@ export function hexToHsv(hex: string, fallback: Hsv): Hsv {
 
 function luminance(hex: string): number {
   const [r, g, b] = rgbOf(hex) ?? [0, 0, 0];
-  const [lr, lg, lb] = [r, g, b].map((value) => {
+  const linear = (value: number): number => {
     const c = value / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+  };
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
 export function contrastRatio(a: string, b: string): number {
-  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (high + 0.05) / (low + 0.05);
+  const [first, second] = [luminance(a), luminance(b)];
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }

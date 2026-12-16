@@ -9,6 +9,7 @@ src/components/AiLearning.tsx	29
 src/components/BatteryEnergyMonitor.tsx	23
 src/components/CaptionButtons.tsx	5
 src/components/Charts.tsx	30
+src/components/ChipSelect.tsx	1
 src/components/ConfirmDialog.tsx	5
 src/components/EntryReviewPanel.tsx	56
 src/components/EntryReviewSheet.tsx	1
@@ -43,7 +44,7 @@ src/pages/AppsTimeline.tsx	14
 src/pages/Calendar.tsx	7
 src/pages/Categories.tsx	12
 src/pages/Clients.tsx	9
-src/pages/MyTimesheet.tsx	25
+src/pages/MyTimesheet.tsx	24
 src/pages/Projects.tsx	11
 src/pages/Settings.tsx	68
 src/pages/TimeEntries.tsx	25

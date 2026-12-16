@@ -327,7 +327,8 @@ export function Calendar({ route, navigate }: CalendarProps) {
               ? 0
               : list.length - 1
             : (index + step + list.length) % list.length;
-        select(list[nextIndex].id);
+        const next = list[nextIndex];
+        if (next) select(next.id);
       } else if (
         (event.key === "Backspace" || event.key === "Delete") &&
         review.selectedId &&

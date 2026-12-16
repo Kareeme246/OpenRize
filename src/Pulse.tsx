@@ -218,7 +218,7 @@ function PulsePanel() {
 interface StatusView {
   dot: string;
   text: string;
-  detail?: string;
+  detail?: string | undefined;
   action?: "pause" | "resume";
 }
 

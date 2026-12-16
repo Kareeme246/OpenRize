@@ -20,8 +20,8 @@ export interface ProjectDraft {
 }
 
 interface ProjectSheetProps {
-  project?: Project;
-  draft?: ProjectDraft;
+  project?: Project | undefined;
+  draft?: ProjectDraft | undefined;
   clients: Client[];
   usedColors?: string[];
   onClose: () => void;

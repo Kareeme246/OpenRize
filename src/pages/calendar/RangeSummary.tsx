@@ -11,7 +11,7 @@ interface RangeSummaryProps {
   entries: number;
   processing: number;
   categories: Slice[];
-  topApps?: { app: string; ms: number }[];
+  topApps?: { app: string; ms: number }[] | undefined;
 }
 
 const TOP_APPS = 4;

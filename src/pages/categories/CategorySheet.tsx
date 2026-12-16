@@ -20,9 +20,9 @@ import type {
 } from "../../lib/types";
 
 interface CategorySheetProps {
-  category?: Category;
+  category?: Category | undefined;
   categories?: Category[];
-  stats?: CategoryStats;
+  stats?: CategoryStats | undefined;
   onClose: () => void;
   onSaved: (category: Category) => void;
   onRemoved?: (category: Category, removal: CategoryRemoval) => void;

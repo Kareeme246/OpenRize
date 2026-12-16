@@ -52,8 +52,8 @@ export function Apps() {
   const handleUpdate = async (
     app: AppRecord,
     changes: {
-      defaultCategoryId?: string;
-      defaultProjectId?: string;
+      defaultCategoryId?: string | undefined;
+      defaultProjectId?: string | undefined;
       excluded?: boolean;
     },
   ) => {

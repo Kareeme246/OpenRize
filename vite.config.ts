@@ -1,4 +1,3 @@
-// @ts-expect-error type error without @types/node package
 import process from "node:process";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -14,13 +13,7 @@ export default defineConfig(() => ({
     port: 1420,
     strictPort: true,
     host: host || false,
-    hmr: host
-      ? {
-          protocol: "ws",
-          host,
-          port: 1421,
-        }
-      : undefined,
+    ...(host ? { hmr: { protocol: "ws", host, port: 1421 } } : {}),
     watch: {
       ignored: ["**/src-tauri/**"],
     },

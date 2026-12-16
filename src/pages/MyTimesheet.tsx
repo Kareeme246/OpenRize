@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AddTimeSheet } from "../components/AddTimeSheet";
+import { ChipSelect } from "../components/ChipSelect";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EntryReviewSheet } from "../components/EntryReviewSheet";
 import {
@@ -17,7 +18,7 @@ import {
   StatCard,
   Tabs,
 } from "../components/Page";
-import { Picker, type PickerOption } from "../components/Picker";
+import { Picker } from "../components/Picker";
 import { Spinner } from "../components/Spinner";
 import { Tooltip } from "../components/Tooltip";
 import { useCatalog } from "../hooks/useCatalog";
@@ -27,7 +28,6 @@ import { useSettings } from "../hooks/useSettings";
 import { useTauriEvent } from "../hooks/useTauriEvent";
 import * as api from "../lib/api";
 import { describeError } from "../lib/api";
-import { BAND_TONE, percent } from "../lib/confidence";
 import {
   localDateString,
   parseLocalDate,
@@ -53,7 +53,6 @@ import { writeLocal } from "../lib/localStore";
 import { hasPrimaryModifier, shortcutLabel } from "../lib/platform";
 import { formatTargetHours, targetMsFor } from "../lib/settings";
 import type {
-  Band,
   CalendarScale,
   Category,
   Project,
@@ -1018,60 +1017,6 @@ interface TimesheetRowProps {
   onOpenInCalendar: () => void;
   onSplit: () => void;
   onDelete: () => void;
-}
-
-function Confidence({ value, band }: { value?: number; band?: Band }) {
-  if (value === undefined || band === undefined) return null;
-  return (
-    <span
-      className={`shrink-0 font-mono text-[10.5px] tabular-nums ${BAND_TONE[band]}`}
-    >
-      {percent(value)}
-    </span>
-  );
-}
-
-function ChipSelect({
-  label,
-  value,
-  color,
-  placeholder,
-  confidence,
-  band,
-  disabled,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  color?: string;
-  placeholder: string;
-  confidence?: number;
-  band?: Band;
-  disabled?: boolean;
-  options: { value: string; label: string }[];
-  onChange: (value: string) => void;
-}) {
-  const allOptions: PickerOption<string>[] =
-    value === ""
-      ? [{ value: "", label: placeholder, disabled: true }, ...options]
-      : options;
-
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      <Picker<string>
-        ariaLabel={label}
-        value={value}
-        disabled={disabled}
-        onChange={(next) => onChange(next === value ? "" : next)}
-        placeholder={placeholder}
-        displayColor={color}
-        options={allOptions}
-        variant="inline"
-      />
-      <Confidence value={confidence} band={band} />
-    </span>
-  );
 }
 
 function TimesheetRow({

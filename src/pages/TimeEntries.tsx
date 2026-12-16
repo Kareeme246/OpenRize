@@ -881,7 +881,7 @@ function PivotTable({
         };
         byKey.set(id, row);
       }
-      addCell(row.cells[cell.bucket], cell);
+      addCell(row.cells[cell.bucket] ?? emptyCell(cell.bucket), cell);
       addCell(row.total, cell);
     }
     return [...byKey.values()].sort((a, b) => {
@@ -897,7 +897,7 @@ function PivotTable({
     const grand = emptyCell(-1);
     for (const row of rows) {
       for (const [index, cell] of row.cells.entries()) {
-        addCell(totals[index], cell);
+        addCell(totals[index] ?? emptyCell(index), cell);
       }
       addCell(grand, row.total);
     }
@@ -962,7 +962,7 @@ function PivotTable({
                     cell,
                     index === -1
                       ? columnTotals.grand.ms
-                      : columnTotals.totals[index].ms,
+                      : (columnTotals.totals[index]?.ms ?? 0),
                   )
                 }
                 query={withGroup(query, groupBy, row.key)}

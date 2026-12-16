@@ -66,7 +66,7 @@ function Row({
   children,
 }: {
   label: string;
-  fact?: ChatFact;
+  fact?: ChatFact | undefined;
   missing?: boolean;
   onChoose: (choice: ChatChoice) => void;
   disabled: boolean;

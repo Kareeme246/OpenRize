@@ -10,7 +10,7 @@ import {
 interface LineItemsProps {
   lines: DraftLine[];
   amounts: number[] | null;
-  total?: number;
+  total?: number | undefined;
   onChange: (key: string, patch: Partial<DraftLine>) => void;
   onRemove: (key: string) => void;
   onAddTime: () => void;

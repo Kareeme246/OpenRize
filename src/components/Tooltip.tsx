@@ -110,7 +110,7 @@ export function placeTooltip(
 
 interface TriggerProps {
   "aria-label"?: string;
-  "aria-describedby"?: string;
+  "aria-describedby"?: string | undefined;
   onPointerEnter?: (event: PointerEvent<Element>) => void;
   onPointerLeave?: (event: PointerEvent<Element>) => void;
   onPointerDown?: (event: PointerEvent<Element>) => void;

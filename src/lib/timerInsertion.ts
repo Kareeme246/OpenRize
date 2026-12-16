@@ -43,9 +43,10 @@ export function timerInsertion(
     for (let index = row.start; index <= row.end; index++) {
       const card = cards[index];
       if (
-        singleColumn
+        card &&
+        (singleColumn
           ? y < card.top + card.height / 2
-          : x < card.left + card.width / 2
+          : x < card.left + card.width / 2)
       ) {
         slot = index;
         break;
@@ -57,13 +58,14 @@ export function timerInsertion(
   const before = cards[slot - 1];
   const after = cards[slot];
   const edge = after ?? before;
+  if (!edge) return null;
   const rowBoundary = before && after && Math.abs(before.top - after.top) >= 1;
   if (singleColumn || rowBoundary) {
     const center = before
       ? after
         ? (before.bottom + after.top) / 2
         : before.bottom + rowGap / 2
-      : after.top - rowGap / 2;
+      : edge.top - rowGap / 2;
     const width = singleColumn ? edge.width : bounds.width;
     const left = singleColumn ? edge.left - bounds.left : 0;
     const top = center - bounds.top - 1;
@@ -80,7 +82,7 @@ export function timerInsertion(
     ? after
       ? (before.right + after.left) / 2
       : before.right + columnGap / 2
-    : after.left - columnGap / 2;
+    : edge.left - columnGap / 2;
   return {
     slot,
     left: Math.max(0, Math.min(bounds.width - 2, center - bounds.left - 1)),

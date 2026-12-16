@@ -14,6 +14,15 @@ export interface ObjectStore {
 
 export const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
 
+function errorCode(body: string): number | undefined {
+  try {
+    return (JSON.parse(body) as { errors?: { code?: number }[] }).errors?.[0]
+      ?.code;
+  } catch {
+    return undefined;
+  }
+}
+
 const NO_SUCH_KEY = 10007;
 
 interface CloudflareStoreConfig {
@@ -50,11 +59,7 @@ export function cloudflareStore(config: CloudflareStoreConfig): ObjectStore {
       if (response.ok) return new Uint8Array(await response.arrayBuffer());
       if (response.status === 404) {
         const body = await response.text().catch(() => "");
-        try {
-          const code = (JSON.parse(body) as { errors?: { code?: number }[] })
-            .errors?.[0]?.code;
-          if (code === NO_SUCH_KEY) return null;
-        } catch {}
+        if (errorCode(body) === NO_SUCH_KEY) return null;
         throw new Error(`R2 get ${key}: HTTP 404 ${body.slice(0, 500)}`.trim());
       }
       throw await failure("get", key, response);

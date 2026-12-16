@@ -38,7 +38,7 @@ export function useCatalog(): Catalog {
   }, []);
 
   useEffect(() => {
-    reload();
+    void reload();
   }, [reload]);
 
   useTauriEvent(api.ENTRIES_CHANGED, () => void reload());

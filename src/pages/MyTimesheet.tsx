@@ -49,6 +49,7 @@ import {
   workDuration,
 } from "../lib/entries";
 import { formatDuration, formatTime, plural } from "../lib/format";
+import { writeLocal } from "../lib/localStore";
 import { hasPrimaryModifier, shortcutLabel } from "../lib/platform";
 import { formatTargetHours, targetMsFor } from "../lib/settings";
 import type {
@@ -100,9 +101,7 @@ function readColumns(): Columns {
 }
 
 function writeColumns(columns: Columns): void {
-  try {
-    window.localStorage.setItem(COLUMNS_KEY, JSON.stringify(columns));
-  } catch {}
+  writeLocal(COLUMNS_KEY, JSON.stringify(columns));
 }
 
 interface Group {
@@ -265,7 +264,7 @@ export function MyTimesheet({ route, navigate, replace }: MyTimesheetProps) {
   }, [startMs, endMs]);
 
   useEffect(() => {
-    load();
+    void load();
     setSelected(new Set());
   }, [load]);
 

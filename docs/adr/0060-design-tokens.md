@@ -18,7 +18,7 @@ The UI has a dark default theme, a light theme, user-chosen accent colours and s
 ## Consequences
 
 - A new colour belongs in the tokens (with values for both themes), not in a component.
-- A new arbitrary pixel text size needs a matching `--ui-scale` rule in `app.css`, or it will not scale with the size mode.
+- A new arbitrary pixel text size needs a matching `--ui-scale` rule in `app.css`, or it will not scale with the size mode. New raw colours, arbitrary values and inline styles are refused by the design ratchet ([0064](0064-lint-ratchets.md)); the existing ones are baselined to be moved onto named tokens.
 - Colouring chart series by index instead of `assignColors` would make an entity change colour between views.
 
 ## Source

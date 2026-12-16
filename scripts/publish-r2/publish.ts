@@ -120,8 +120,8 @@ export async function publishRelease(
   store: ObjectStore,
   options: PublishOptions,
 ): Promise<PublishResult> {
-  const log = options.log ?? (() => {});
-  const warn = options.warn ?? (() => {});
+  const log = options.log ?? (() => undefined);
+  const warn = options.warn ?? (() => undefined);
   const version = normalizeVersion(options.version);
   if (options.purge && (options.promote || options.noCurrent)) {
     throw new PublishError(

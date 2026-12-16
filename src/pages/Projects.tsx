@@ -96,7 +96,7 @@ export function Projects({ route, navigate, replace }: ProjectsProps) {
   }, [range]);
 
   useEffect(() => {
-    loadStats();
+    void loadStats();
   }, [loadStats]);
 
   useTauriEvent(api.ENTRIES_CHANGED, () => void loadStats());

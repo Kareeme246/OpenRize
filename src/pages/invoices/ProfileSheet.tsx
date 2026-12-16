@@ -12,7 +12,7 @@ const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 
 interface ProfileSheetProps {
   onClose: () => void;
-  onSaved: (profile: InvoiceProfile) => void;
+  onSaved?: (profile: InvoiceProfile) => void;
 }
 
 export function ProfileSheet({ onClose, onSaved }: ProfileSheetProps) {
@@ -44,7 +44,7 @@ export function ProfileSheet({ onClose, onSaved }: ProfileSheetProps) {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const loaded = await api.getInvoiceProfile();
         if (cancelled) return;
@@ -117,7 +117,7 @@ export function ProfileSheet({ onClose, onSaved }: ProfileSheetProps) {
         nextNumber:
           profile && number !== profile.nextNumber ? number : undefined,
       });
-      onSaved(saved);
+      onSaved?.(saved);
       onClose();
       showToast({ message: "Invoice settings saved", tone: "success" });
     } catch (cause) {

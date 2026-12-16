@@ -289,7 +289,7 @@ test("a relaunch that fails is reported to the caller", async () => {
       async () => {
         throw new Error("no restart");
       },
-      () => {},
+      () => undefined,
     ),
     /no restart/,
   );

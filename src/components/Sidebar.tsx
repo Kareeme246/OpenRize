@@ -241,7 +241,11 @@ export function Sidebar({
           </div>
         </nav>
 
-        <div className="mt-auto flex shrink-0 flex-col gap-2 pt-2 border-t border-line">
+        <div
+          className={`mt-auto flex shrink-0 flex-col gap-2 border-t border-line pt-2 ${
+            collapsed ? "" : "pr-1"
+          }`}
+        >
           {updateVersion !== undefined && onOpenUpdate && (
             <Tooltip content={`OpenRize ${updateVersion} is available`}>
               <button

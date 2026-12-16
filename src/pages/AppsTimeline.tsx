@@ -267,7 +267,7 @@ export function AppsTimeline({ apps, categories, projects, onUpdate }: Props) {
             <span className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rounded-full border-2 border-panel bg-accent shadow-sm" />
           </span>
           <span
-            className="pointer-events-none absolute top-2 z-20 -translate-x-1/2 rounded bg-surface-strong/95 px-2 py-0.5 text-[11px] font-medium tabular-nums text-fg-strong shadow-sm backdrop-blur-xs"
+            className="pointer-events-none absolute top-2 z-20 -translate-x-1/2 rounded bg-surface-strong px-2 py-0.5 text-[11px] font-medium tabular-nums text-fg-strong shadow-sm"
             style={{
               left: `clamp(32px, ${position(activeTime)}, calc(100% - 32px))`,
             }}

@@ -263,17 +263,22 @@ export function parseRizeCatalog(markdown: string): {
   return { shipped, planned };
 }
 
-export function loadCatalog(root: string): Catalog {
-  const sh = readText(root, DRIVE_SH) ?? "";
-  const win = readText(root, DRIVE_WIN) ?? "";
-  const rize = parseRizeCatalog(readText(root, COMMANDS_MD) ?? "");
-  const scripts = new Set<string>();
+function packageScripts(root: string): string[] {
   try {
     const pkg = JSON.parse(readText(root, "package.json") ?? "{}") as {
       scripts?: Record<string, string>;
     };
-    for (const name of Object.keys(pkg.scripts ?? {})) scripts.add(name);
-  } catch {}
+    return Object.keys(pkg.scripts ?? {});
+  } catch {
+    return [];
+  }
+}
+
+export function loadCatalog(root: string): Catalog {
+  const sh = readText(root, DRIVE_SH) ?? "";
+  const win = readText(root, DRIVE_WIN) ?? "";
+  const rize = parseRizeCatalog(readText(root, COMMANDS_MD) ?? "");
+  const scripts = new Set(packageScripts(root));
   return {
     shVerbs: parseUsageVerbs(sh, /^usage\(\)\s*\{/m),
     winVerbs: parseUsageVerbs(win, /^const USAGE = `/m),

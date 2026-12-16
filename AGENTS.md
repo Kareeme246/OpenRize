@@ -20,8 +20,8 @@ Read the guide before working in its area:
 
 ## Verifying changes
 
-Before calling a task done, run `pnpm fix`, then `pnpm verify` (Biome, `tsc`, skill and comment lints, `cargo fmt`,
-`cargo clippy -D warnings`, then the Node and `cargo` test suites). Use these scripts, not ad hoc `biome`/`cargo` invocations. Do not run `cargo build`,
+Before calling a task done, run `pnpm fix`, then `pnpm verify` (Biome, `tsc`, skill and comment lints, the suppression,
+design-value and file-size ratchets, `cargo fmt`, `cargo clippy -D warnings`, then the Node and `cargo` test suites). Use these scripts, not ad hoc `biome`/`cargo` invocations. Do not run `cargo build`,
 `cargo check` or `pnpm build` speculatively; build only to test release or bundle behavior.
 
 Do not add test frameworks, CI workflows or git hooks: `pnpm verify` and the drive skills are the deliberate verification set.

@@ -18,7 +18,7 @@ export function useEnergy(days = 7, enabled = true): EnergyApi {
   const [loading, setLoading] = useState<boolean>(enabled);
 
   const fetchSummary = useCallback(() => {
-    if (!enabled) return () => {};
+    if (!enabled) return () => undefined;
     let active = true;
     api
       .getEnergySummary(days)

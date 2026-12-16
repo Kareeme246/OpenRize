@@ -9,9 +9,9 @@ fi
 
 echo "==> biome (frontend lint + format)"
 if $FIX; then
-  pnpm exec biome check --write .
+  pnpm exec biome check --write --skip=plugin --error-on-warnings .
 else
-  pnpm exec biome check .
+  pnpm exec biome check --skip=plugin --error-on-warnings .
 fi
 
 echo "==> tsc (typecheck)"
@@ -39,6 +39,18 @@ else
   node scripts/lint-comments/cli.ts
 fi
 
+echo "==> tsc (ratchets)"
+pnpm exec tsc -p scripts/lint-ratchet
+
+for checker in suppressions design file-size; do
+  echo "==> ratchet ($checker)"
+  if $FIX; then
+    node scripts/lint-ratchet/cli.ts "$checker" --shrink
+  else
+    node scripts/lint-ratchet/cli.ts "$checker"
+  fi
+done
+
 echo "==> cargo fmt (backend)"
 if $FIX; then
   cargo fmt --manifest-path src-tauri/Cargo.toml --all
@@ -64,6 +76,9 @@ pnpm run test:comments
 
 echo "==> tests (R2 publisher)"
 pnpm run test:publisher
+
+echo "==> tests (ratchets)"
+pnpm run test:ratchet
 
 echo "==> cargo test (backend)"
 cargo test --manifest-path src-tauri/Cargo.toml --workspace --locked

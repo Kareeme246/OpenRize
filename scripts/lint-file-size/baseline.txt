@@ -1,0 +1,16 @@
+scripts/lint-skills/lint.ts	1441
+src-tauri/cli/src/main.rs	1362
+src-tauri/core/src/activity.rs	4375
+src-tauri/core/src/activity/history.rs	1320
+src-tauri/core/src/ai/chat.rs	1544
+src-tauri/core/src/ai/store.rs	1217
+src-tauri/core/src/migrations.rs	2394
+src-tauri/core/src/projects.rs	1322
+src-tauri/core/src/settings.rs	1520
+src-tauri/core/src/timers.rs	1729
+src-tauri/src/ai/worker.rs	1632
+src-tauri/src/breaks/engine.rs	1997
+src-tauri/src/commands.rs	1415
+src/pages/MyTimesheet.tsx	1425
+src/pages/Settings.tsx	1953
+src/pages/TimeEntries.tsx	1457

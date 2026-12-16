@@ -48,6 +48,7 @@ import {
   formatTime,
   plural,
 } from "../lib/format";
+import { writeLocal } from "../lib/localStore";
 import { assignColors } from "../lib/palette";
 import type {
   EntriesGroup,
@@ -144,9 +145,7 @@ function readViews(key: string): SavedView[] {
 }
 
 function writeViews(key: string, views: SavedView[]): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(views));
-  } catch {}
+  writeLocal(key, JSON.stringify(views));
 }
 
 interface GroupLabel {
@@ -294,14 +293,14 @@ export function TimeEntries({ route, navigate, replace }: TimeEntriesProps) {
 
   useEffect(() => {
     setLoading(true);
-    loadTotals();
+    void loadTotals();
   }, [loadTotals]);
 
   const burst = useRef<number | undefined>(undefined);
   const bump = (): void => {
     window.clearTimeout(burst.current);
     burst.current = window.setTimeout(() => {
-      loadTotals();
+      void loadTotals();
       setVersion((current) => current + 1);
     }, 300);
   };
@@ -856,7 +855,7 @@ function PivotTable({
   }, [query, edges, groupBy, version]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new grouping or filter collapses the open row.
   useEffect(() => setExpanded(null), [groupBy, query]);
@@ -1180,7 +1179,7 @@ function ChartsView({
   }, [query, edges, version]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   if (error) return <InlineError message={error} onRetry={load} />;
@@ -1287,7 +1286,7 @@ function LogView({
   }, [query, version]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   useEffect(() => {

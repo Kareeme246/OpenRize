@@ -82,7 +82,7 @@ export function Clients({ route, navigate, replace }: ClientsProps) {
   }, [range]);
 
   useEffect(() => {
-    loadNumbers();
+    void loadNumbers();
   }, [loadNumbers]);
 
   useTauriEvent(api.ENTRIES_CHANGED, () => void loadNumbers());

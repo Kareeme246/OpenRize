@@ -116,9 +116,7 @@ export function Invoices({ route, navigate, replace }: InvoicesProps) {
           onSettings={() => setSettings(true)}
         />
       )}
-      {settings && (
-        <ProfileSheet onClose={() => setSettings(false)} onSaved={() => {}} />
-      )}
+      {settings && <ProfileSheet onClose={() => setSettings(false)} />}
     </div>
   );
 }

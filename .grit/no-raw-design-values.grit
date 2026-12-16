@@ -1,0 +1,28 @@
+language js
+
+or {
+  or { JsStringLiteralExpression(), JsxString(), JsTemplateChunkElement() } as $text where {
+    $text <: r"(?s).*(?:#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(\s*[0-9.]).*",
+    register_diagnostic(
+      span = $text,
+      message = "raw-design-value: a raw colour. Use a theme colour class or a CSS variable from src/styles/app.css (docs/adr/0060-design-tokens.md).",
+      severity = "warn"
+    )
+  },
+  or { JsStringLiteralExpression(), JsxString(), JsTemplateChunkElement() } as $text where {
+    $text <: r"(?s).*[a-z0-9)]-\[[^\]\s]+\].*",
+    register_diagnostic(
+      span = $text,
+      message = "raw-design-value: a Tailwind arbitrary value. Add the value to the theme in src/styles/app.css and use its class (docs/adr/0060-design-tokens.md).",
+      severity = "warn"
+    )
+  },
+  JsxAttribute(name = $name) as $attr where {
+    $name <: `style`,
+    register_diagnostic(
+      span = $attr,
+      message = "raw-design-value: an inline style. Use theme classes or CSS variables; set a runtime value as a CSS variable on the element (docs/adr/0060-design-tokens.md).",
+      severity = "warn"
+    )
+  }
+}

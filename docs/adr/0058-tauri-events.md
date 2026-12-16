@@ -17,7 +17,7 @@ The frontend listens to many events emitted from Rust. A raw `listen` in an effe
 
 ## Consequences
 
-- A raw `listen` elsewhere brings back both the stale-handler and the leaked-listener bugs; `AGENTS.md` points contributors to this hook.
+- A raw `listen` elsewhere brings back both the stale-handler and the leaked-listener bugs, so Biome's `noRestrictedImports` refuses `@tauri-apps/api/event` in any file but `src/hooks/useTauriEvent.ts`.
 - Handlers passed to the hook do not need to be memoized.
 
 ## Source

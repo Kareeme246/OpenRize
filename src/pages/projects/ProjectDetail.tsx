@@ -151,7 +151,7 @@ export function ProjectDetail({
   }, [project.id, weekEdges]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   useTauriEvent(api.ENTRIES_CHANGED, () => void load());

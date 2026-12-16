@@ -1,4 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { writeLocal } from "./localStore";
 import { DEFAULT_SWATCHES } from "./palette";
 import { EXPECTS_ON_DEVICE_ML, SYNCS_WINDOW_THEME } from "./platform";
 
@@ -352,10 +353,8 @@ export function applyAppearance(settings: Settings): void {
   const root = document.documentElement;
   const theme = resolveTheme(settings.theme);
   syncWindowTheme(settings.theme);
-  try {
-    localStorage.setItem(THEME_HINT_KEY, settings.theme);
-    localStorage.setItem(SHAPE_HINT_KEY, settings.shape);
-  } catch {}
+  writeLocal(THEME_HINT_KEY, settings.theme);
+  writeLocal(SHAPE_HINT_KEY, settings.shape);
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
   root.dataset.shape = settings.shape;

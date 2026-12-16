@@ -25,6 +25,7 @@ import { useUpdates } from "./hooks/useUpdates";
 import * as api from "./lib/api";
 import { currentCalendarDay, localDateString } from "./lib/dates";
 import { isTyping } from "./lib/entries";
+import { writeLocal } from "./lib/localStore";
 import { relaunchModalOpen } from "./lib/onboarding";
 import { hasPrimaryModifier, REDO_KEY } from "./lib/platform";
 import type { ActivitySnapshot, ActivityTick, Route } from "./lib/types";
@@ -98,9 +99,7 @@ export default function App() {
   const toggleSidebar = useCallback((): void => {
     const next = !sidebarCollapsed;
     setSidebarChoice(next);
-    try {
-      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
-    } catch {}
+    writeLocal(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
   }, [sidebarCollapsed]);
 
   const navigate = useCallback((next: Route): void => {

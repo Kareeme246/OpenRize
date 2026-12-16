@@ -63,12 +63,10 @@ export function Categories({ route, replace }: CategoriesProps) {
   }, [range]);
 
   useEffect(() => {
-    loadStats();
+    void loadStats();
   }, [loadStats]);
 
-  useTauriEvent(api.ENTRIES_CHANGED, () => {
-    loadStats();
-  });
+  useTauriEvent(api.ENTRIES_CHANGED, () => void loadStats());
 
   const setRoute = (patch: Partial<CategoriesRoute>): void =>
     replace({ ...route, ...patch });

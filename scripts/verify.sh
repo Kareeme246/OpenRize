@@ -53,4 +53,19 @@ else
   cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets --locked -- -D warnings
 fi
 
+echo "==> tests (lib)"
+pnpm run test:lib
+
+echo "==> tests (skill lint)"
+pnpm run test:skills
+
+echo "==> tests (comments lint)"
+pnpm run test:comments
+
+echo "==> tests (R2 publisher)"
+pnpm run test:publisher
+
+echo "==> cargo test (backend)"
+cargo test --manifest-path src-tauri/Cargo.toml --workspace --locked
+
 echo "verify: all checks passed"

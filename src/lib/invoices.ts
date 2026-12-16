@@ -39,7 +39,7 @@ export function rateInput(cents: number): string {
 
 const DECIMAL = /^(\d{1,9})(?:\.(\d{0,2}))?$/;
 
-export function parseQuantity(text: string): number | null {
+function parseQuantity(text: string): number | null {
   const match = DECIMAL.exec(text.trim());
   if (!match) return null;
   const hundredths =
@@ -47,7 +47,7 @@ export function parseQuantity(text: string): number | null {
   return hundredths > 0 && hundredths <= 1_000_000_000 ? hundredths : null;
 }
 
-export function parseRateCents(text: string): number | null {
+function parseRateCents(text: string): number | null {
   const match = DECIMAL.exec(text.trim().replace(/^\$/, "").replace(/,/g, ""));
   if (!match) return null;
   const cents =
@@ -185,7 +185,7 @@ export function lineProblems(line: DraftLine): LineProblems {
   return problems;
 }
 
-export function toLineInput(line: DraftLine): InvoiceLineInput {
+function toLineInput(line: DraftLine): InvoiceLineInput {
   const rateCents = parseRateCents(line.rate) ?? undefined;
   if (line.kind === "time") {
     return {

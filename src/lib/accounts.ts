@@ -83,7 +83,7 @@ export function formatDataSummary(summary: DataSummary): string {
   return `You have ${list} from before accounts${since}.`;
 }
 
-export function listNames(names: string[], shown = 2): string {
+function listNames(names: string[], shown = 2): string {
   if (names.length <= shown) {
     return names.length <= 1
       ? (names[0] ?? "")
@@ -92,7 +92,7 @@ export function listNames(names: string[], shown = 2): string {
   return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
 }
 
-export function describeBreak(item: BreakPreview): string {
+function describeBreak(item: BreakPreview): string {
   const minutes = Math.ceil(item.remainingMs / 60_000);
   return minutes < 1 ? item.label : `${item.label} (${minutes} min left)`;
 }

@@ -10,7 +10,7 @@ import type {
 import { useChangeToast } from "./useChangeToast";
 import { useTauriEvent } from "./useTauriEvent";
 
-export interface SplitStage {
+interface SplitStage {
   stage: "pick" | "confirm";
   at: number;
 }

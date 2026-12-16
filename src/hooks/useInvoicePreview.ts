@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
 import type { Invoice, InvoiceDraftInput } from "../lib/types";
 
-export const PREVIEW_DEBOUNCE_MS = 400;
+const PREVIEW_DEBOUNCE_MS = 400;
 
 export interface InvoicePreview {
   pdf: Uint8Array | null;

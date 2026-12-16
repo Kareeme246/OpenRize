@@ -9,14 +9,14 @@ export interface Finding {
   message: string;
 }
 
-export const SKILLS_DIR = ".agents/skills";
+const SKILLS_DIR = ".agents/skills";
 export const FEATURES_DIR = `${SKILLS_DIR}/drive-app/references/features`;
 const COMMANDS_MD = "src-tauri/cli/COMMANDS.md";
 const TYPES_TS = "src/lib/types.ts";
 const DRIVE_SH = "scripts/app-drive.sh";
 const DRIVE_WIN = "scripts/app-drive-windows.mjs";
 
-export const SURFACES = [
+const SURFACES = [
   "window",
   "pulse",
   "reminder",
@@ -24,7 +24,7 @@ export const SURFACES = [
   "cli",
   "background",
 ] as const;
-export const REACH = ["full", "partial", "none"] as const;
+const REACH = ["full", "partial", "none"] as const;
 const FEATURE_KEYS = [
   "id",
   "title",
@@ -111,13 +111,13 @@ export function listSkills(root: string): string[] {
   );
 }
 
-export interface MdLine {
+interface MdLine {
   n: number;
   text: string;
   kind: "text" | "fence" | "marker";
 }
 
-export function scanLines(text: string): MdLine[] {
+function scanLines(text: string): MdLine[] {
   const lines = text.split("\n");
   const out: MdLine[] = [];
   let open: { char: string; length: number } | null = null;
@@ -153,7 +153,7 @@ interface CodeSpan {
   end: number;
 }
 
-export function codeSpans(line: string): CodeSpan[] {
+function codeSpans(line: string): CodeSpan[] {
   const spans: CodeSpan[] = [];
   let i = 0;
   while (i < line.length) {
@@ -192,7 +192,7 @@ export function codeSpans(line: string): CodeSpan[] {
   return spans;
 }
 
-export interface Catalog {
+interface Catalog {
   shVerbs: Set<string>;
   winVerbs: Set<string>;
   rize: Map<string, Set<string>>;
@@ -224,7 +224,7 @@ function splitCells(row: string): string[] {
     .map((cell) => cell.trim());
 }
 
-export function parseRizeCatalog(markdown: string): {
+function parseRizeCatalog(markdown: string): {
   shipped: Map<string, Set<string>>;
   planned: Map<string, string>;
 } {
@@ -276,7 +276,7 @@ function packageScripts(root: string): string[] {
   }
 }
 
-export function loadCatalog(root: string): Catalog {
+function loadCatalog(root: string): Catalog {
   const sh = readText(root, DRIVE_SH) ?? "";
   const win = readText(root, DRIVE_WIN) ?? "";
   const rize = parseRizeCatalog(readText(root, COMMANDS_MD) ?? "");
@@ -319,7 +319,7 @@ function plannedNote(catalog: Catalog, key: string): string | null {
     : null;
 }
 
-export function rizeProblem(words: string[], catalog: Catalog): string | null {
+function rizeProblem(words: string[], catalog: Catalog): string | null {
   if (words.length === 0) return null;
   const [group = "", sub] = words;
   const subs = catalog.rize.get(group);
@@ -349,7 +349,7 @@ function driverKind(word: string): "sh" | "win" | null {
   return null;
 }
 
-export function commandProblems(tokens: Token[], catalog: Catalog): string[] {
+function commandProblems(tokens: Token[], catalog: Catalog): string[] {
   const out: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
@@ -413,7 +413,7 @@ function finding(
   return { file, line, rule, message };
 }
 
-export function ruleLink(root: string, file: string, text: string): Finding[] {
+function ruleLink(root: string, file: string, text: string): Finding[] {
   const out: Finding[] = [];
   for (const line of scanLines(text)) {
     if (line.kind !== "text") continue;
@@ -450,7 +450,7 @@ export function ruleLink(root: string, file: string, text: string): Finding[] {
   return out;
 }
 
-export function rulePath(root: string, file: string, text: string): Finding[] {
+function rulePath(root: string, file: string, text: string): Finding[] {
   const out: Finding[] = [];
   for (const line of scanLines(text)) {
     if (line.kind !== "text") continue;
@@ -474,7 +474,7 @@ export function rulePath(root: string, file: string, text: string): Finding[] {
   return out;
 }
 
-export function rulePlaceholder(file: string, text: string): Finding[] {
+function rulePlaceholder(file: string, text: string): Finding[] {
   const out: Finding[] = [];
   text.split("\n").forEach((line, index) => {
     const marker = /\b(TODO|TBD|FIXME|XXX)\b/.exec(line);
@@ -495,11 +495,7 @@ export function rulePlaceholder(file: string, text: string): Finding[] {
   return out;
 }
 
-export function ruleCommand(
-  catalog: Catalog,
-  file: string,
-  text: string,
-): Finding[] {
+function ruleCommand(catalog: Catalog, file: string, text: string): Finding[] {
   const out: Finding[] = [];
   for (const line of scanLines(text)) {
     if (line.kind === "marker") continue;
@@ -556,7 +552,7 @@ function readSkillFields(lines: string[], close: number): RawField[] {
   return fields;
 }
 
-export function ruleSkillFrontmatter(
+function ruleSkillFrontmatter(
   file: string,
   dir: string,
   text: string,
@@ -632,9 +628,6 @@ export function ruleSkillFrontmatter(
   }
   return out;
 }
-
-export type Surface = (typeof SURFACES)[number];
-export type Reach = (typeof REACH)[number];
 
 export interface Feature {
   id: string;
@@ -717,7 +710,7 @@ const EMPTY_FEATURE = (id: string, file: string): Feature => ({
   rizeQuoted: [],
 });
 
-export function ruleFeatureFrontmatter(
+function ruleFeatureFrontmatter(
   file: string,
   stem: string,
   text: string,
@@ -892,7 +885,7 @@ export function ruleFeatureFrontmatter(
   return { findings, feature, bodyStart: block.close + 1 };
 }
 
-export function ruleFeatureBody(
+function ruleFeatureBody(
   file: string,
   title: string,
   text: string,
@@ -965,7 +958,7 @@ export function ruleFeatureBody(
   return out;
 }
 
-export function ruleFeatureCode(root: string, feature: Feature): Finding[] {
+function ruleFeatureCode(root: string, feature: Feature): Finding[] {
   const out: Finding[] = [];
   for (const path of feature.code) {
     const bad = path.startsWith("/") || path.split("/").includes("..");
@@ -1020,7 +1013,7 @@ export function parseRoutes(
   return routes;
 }
 
-export function ruleFeatureRoute(root: string, features: Feature[]): Finding[] {
+function ruleFeatureRoute(root: string, features: Feature[]): Finding[] {
   const typesText = readText(root, TYPES_TS);
   const routes = typesText === null ? null : parseRoutes(typesText);
   if (!routes) {
@@ -1079,10 +1072,7 @@ export function ruleFeatureRoute(root: string, features: Feature[]): Finding[] {
   return out;
 }
 
-export function ruleFeatureCoverage(
-  root: string,
-  features: Feature[],
-): Finding[] {
+function ruleFeatureCoverage(root: string, features: Feature[]): Finding[] {
   const targets = [
     ...listDir(root, "src/pages")
       .filter(
@@ -1113,7 +1103,7 @@ export function ruleFeatureCoverage(
   return out;
 }
 
-export function ruleFeatureRize(catalog: Catalog, feature: Feature): Finding[] {
+function ruleFeatureRize(catalog: Catalog, feature: Feature): Finding[] {
   const out: Finding[] = [];
   const line = feature.lines.rize ?? 1;
   const add = (message: string) =>
@@ -1152,7 +1142,7 @@ interface IndexRow {
   target: string;
 }
 
-export function ruleFeatureIndex(
+function ruleFeatureIndex(
   root: string,
   stems: string[],
   titles: Map<string, string>,

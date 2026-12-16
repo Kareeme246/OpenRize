@@ -1,0 +1,21 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.tsx",
+    "src/*.tsx",
+    "scripts/*/cli.ts",
+    "scripts/*.mjs",
+    "tests/*.test.ts",
+    "scripts/*/*.test.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,css}",
+    "scripts/**/*.{ts,mjs}",
+    "tests/**/*.ts",
+    "*.ts"
+  ],
+  "ignoreDependencies": [
+    "@biomejs/biome",
+    "@tauri-apps/cli"
+  ]
+}

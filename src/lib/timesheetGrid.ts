@@ -54,7 +54,7 @@ export interface SheetRow {
   children: SheetRow[];
 }
 
-export interface SheetGroup {
+interface SheetGroup {
   key: string;
   rows: SheetRow[];
   days: SheetCell[];

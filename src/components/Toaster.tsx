@@ -2,13 +2,9 @@ import * as RadixToast from "@radix-ui/react-toast";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { type Toast, type ToastTone, useToaster } from "../hooks/useToast";
 
-export type ToastCorner =
-  | "top-left"
-  | "top-right"
-  | "bottom-left"
-  | "bottom-right";
-export type ToastMotion = "slide" | "fade";
-export type ToastPresentation = "card" | "pill";
+type ToastCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+type ToastMotion = "slide" | "fade";
+type ToastPresentation = "card" | "pill";
 
 const EDGE_REM = 1;
 const TOAST_WIDTH = "min(16rem, calc(100vw - 2rem))";
@@ -19,7 +15,7 @@ interface Insets {
   y: number;
 }
 
-export function placeToast(corner: ToastCorner, rem: number): Insets {
+function placeToast(corner: ToastCorner, rem: number): Insets {
   return {
     x: EDGE_REM * rem,
     y: (corner.startsWith("bottom") ? EDGE_REM : TOP_REM) * rem,

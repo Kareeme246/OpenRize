@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 export type Counts = Map<string, number>;
 
-export interface Measurement {
+interface Measurement {
   counts: Counts;
   warnings: string[];
 }

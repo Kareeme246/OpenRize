@@ -6,16 +6,21 @@
     "scripts/*/cli.ts",
     "scripts/*.mjs",
     "tests/*.test.ts",
-    "scripts/*/*.test.ts"
+    "scripts/*/*.test.ts",
+    "docs/website-screenshots/*.{js,mjs}"
   ],
   "project": [
     "src/**/*.{ts,tsx,css}",
     "scripts/**/*.{ts,mjs}",
     "tests/**/*.ts",
-    "*.ts"
+    "*.ts",
+    "docs/website-screenshots/*.{js,mjs}"
   ],
   "ignoreDependencies": [
     "@biomejs/biome",
     "@tauri-apps/cli"
+  ],
+  "ignoreBinaries": [
+    "sqlite3"
   ]
 }

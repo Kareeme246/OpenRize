@@ -231,6 +231,15 @@ test("the design report counts plugin warnings per file and refuses a failing pl
   );
 });
 
+test("the design report reads Windows paths and line endings", () => {
+  const report = [
+    "::warning title=plugin,file=src\\a.tsx,line=1,endLine=1,col=1,endColumn=9::raw-design-value: a raw colour.",
+    "::warning title=plugin,file=src\\a.tsx,line=2,endLine=2,col=1,endColumn=9::raw-design-value: an inline style.",
+    "",
+  ].join("\r\n");
+  assert.deepEqual([...parseReport(report)], [["src/a.tsx", 2]]);
+});
+
 test("the design plugin flags raw colours, arbitrary values and inline styles in src only", () => {
   const root = repo({
     "biome.json": JSON.stringify({

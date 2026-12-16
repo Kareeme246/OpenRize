@@ -119,7 +119,9 @@ export function PdfViewer({
             type="button"
             aria-label="Zoom out"
             disabled={zoomIndex <= 0}
-            onClick={() => setZoom(ZOOM_STEPS[Math.max(0, zoomIndex - 1)])}
+            onClick={() =>
+              setZoom(ZOOM_STEPS[Math.max(0, zoomIndex - 1)] ?? zoom)
+            }
             className="flex size-6 items-center justify-center rounded-md border border-line bg-panel hover:bg-surface disabled:opacity-40"
           >
             -
@@ -133,7 +135,8 @@ export function PdfViewer({
             disabled={zoomIndex === ZOOM_STEPS.length - 1}
             onClick={() =>
               setZoom(
-                ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, zoomIndex + 1)],
+                ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, zoomIndex + 1)] ??
+                  zoom,
               )
             }
             className="flex size-6 items-center justify-center rounded-md border border-line bg-panel hover:bg-surface disabled:opacity-40"

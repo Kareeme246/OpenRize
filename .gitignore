@@ -36,3 +36,4 @@ FROM_KLOCK.md
 
 # Local R2 publisher rehearsal bucket (publish-r2 --local)
 .r2-local/
+*.tsbuildinfo

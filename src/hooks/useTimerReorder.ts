@@ -132,18 +132,21 @@ export function useTimerReorder(api: TimersApi, lists: TimerList[]) {
     const ids = [...list.ids];
     const from = ids.indexOf(id);
     const to = from + delta;
-    if (from < 0 || to < 0 || to >= ids.length) return;
+    const moving = ids[from];
+    const other = ids[to];
+    if (moving === undefined || other === undefined) return;
     const label = api.timers.find((t) => t.id === id)?.label ?? "Tracker";
     clearDrag();
     const previous = new Map<string, DOMRect>();
-    for (const affected of [ids[from], ids[to]]) {
+    for (const affected of [moving, other]) {
       const element = cardElements.current.get(affected);
       if (element) previous.set(affected, element.getBoundingClientRect());
     }
     for (const animation of animations.current) animation.cancel();
     animations.current = [];
     beforeMove.current = previous;
-    [ids[from], ids[to]] = [ids[to], ids[from]];
+    ids[from] = other;
+    ids[to] = moving;
     api.reorder(pageOrder(list, ids));
     setAnnouncement(`${label} moved to ${where(list, to + 1, ids.length)}`);
   };

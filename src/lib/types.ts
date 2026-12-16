@@ -17,24 +17,24 @@ export interface Category {
 export interface NewCategory {
   name: string;
   color: string;
-  description?: string;
-  aiPrompt?: string;
-  aiHints?: string;
-  billableDefault?: boolean;
-  countsAsWork?: boolean;
-  sort?: number;
+  description?: string | undefined;
+  aiPrompt?: string | undefined;
+  aiHints?: string | undefined;
+  billableDefault?: boolean | undefined;
+  countsAsWork?: boolean | undefined;
+  sort?: number | undefined;
 }
 
 export interface UpdateCategory {
-  name?: string;
-  color?: string;
-  description?: string | null;
-  aiPrompt?: string | null;
-  aiHints?: string | null;
-  billableDefault?: boolean;
-  countsAsWork?: boolean;
-  archived?: boolean;
-  sort?: number;
+  name?: string | undefined;
+  color?: string | undefined;
+  description?: string | null | undefined;
+  aiPrompt?: string | null | undefined;
+  aiHints?: string | null | undefined;
+  billableDefault?: boolean | undefined;
+  countsAsWork?: boolean | undefined;
+  archived?: boolean | undefined;
+  sort?: number | undefined;
 }
 
 export type CategoryRemoval = "archived" | "deleted";
@@ -66,11 +66,11 @@ export interface Client {
 
 export interface NewClient {
   name: string;
-  email?: string;
-  address?: string;
-  defaultRate?: number;
-  currency?: string;
-  notes?: string;
+  email?: string | undefined;
+  address?: string | undefined;
+  defaultRate?: number | undefined;
+  currency?: string | undefined;
+  notes?: string | undefined;
 }
 
 export interface UpdateClient {
@@ -103,18 +103,18 @@ export interface Project {
 }
 
 export interface NewProject {
-  clientId?: string;
+  clientId?: string | undefined;
   name: string;
   color: string;
-  description?: string;
-  aiHints?: string;
-  status?: string;
-  dueDate?: number;
-  budgetKind?: string;
-  budgetValue?: number;
-  budgetPeriod?: string;
-  billableDefault?: boolean;
-  hourlyRate?: number;
+  description?: string | undefined;
+  aiHints?: string | undefined;
+  status?: string | undefined;
+  dueDate?: number | undefined;
+  budgetKind?: string | undefined;
+  budgetValue?: number | undefined;
+  budgetPeriod?: string | undefined;
+  billableDefault?: boolean | undefined;
+  hourlyRate?: number | undefined;
 }
 
 export interface UpdateProject {
@@ -180,28 +180,28 @@ export interface Invoice extends InvoiceSummary {
 
 export interface InvoiceLineInput {
   kind: InvoiceLineKind;
-  entryId?: string;
+  entryId?: string | undefined;
   description: string;
-  quantityHundredths?: number;
-  unit?: string;
-  rateCents?: number;
+  quantityHundredths?: number | undefined;
+  unit?: string | undefined;
+  rateCents?: number | undefined;
 }
 
 export interface InvoiceDraftInput {
-  id?: string;
+  id?: string | undefined;
   clientId: string;
   billToName: string;
-  billToAddress?: string;
-  billToEmail?: string;
+  billToAddress?: string | undefined;
+  billToEmail?: string | undefined;
   fromName: string;
   fromAddress: string;
-  fromEmail?: string;
-  fromPhone?: string;
+  fromEmail?: string | undefined;
+  fromPhone?: string | undefined;
   issueDate: string;
   termsDays: number;
-  subject?: string;
-  notes?: string;
-  paymentInstructions?: string;
+  subject?: string | undefined;
+  notes?: string | undefined;
+  paymentInstructions?: string | undefined;
   lines: InvoiceLineInput[];
 }
 
@@ -234,12 +234,12 @@ export interface InvoiceProfile {
 export interface InvoiceProfileInput {
   name: string;
   address: string;
-  email?: string;
-  phone?: string;
-  paymentInstructions?: string;
-  defaultNotes?: string;
+  email?: string | undefined;
+  phone?: string | undefined;
+  paymentInstructions?: string | undefined;
+  defaultNotes?: string | undefined;
   defaultTermsDays: number;
-  nextNumber?: number;
+  nextNumber?: number | undefined;
 }
 
 export interface TimeEntry {
@@ -258,8 +258,8 @@ export interface TimeEntry {
   updatedAt: number;
   deletedAt?: number;
   descriptionOrigin: "template" | "ai" | "user" | string;
-  ai?: EntryAi;
-  dominantApp?: string;
+  ai?: EntryAi | undefined;
+  dominantApp?: string | undefined;
 }
 
 export type ClassifyState = "queued" | "running" | "done" | "failed";
@@ -407,10 +407,10 @@ export interface NewTimeEntry {
   startedAt: number;
   endedAt: number;
   description: string;
-  categoryId?: string;
-  projectId?: string;
-  billable?: boolean;
-  review?: boolean;
+  categoryId?: string | undefined;
+  projectId?: string | undefined;
+  billable?: boolean | undefined;
+  review?: boolean | undefined;
 }
 
 export interface UpdateTimeEntry {
@@ -544,13 +544,13 @@ export interface TimesheetFilters {
 }
 
 export interface EntryFilters {
-  categoryId?: string;
-  projectId?: string;
-  clientId?: string;
-  app?: string;
-  status?: "pending" | "approved";
-  billable?: boolean;
-  search?: string;
+  categoryId?: string | undefined;
+  projectId?: string | undefined;
+  clientId?: string | undefined;
+  app?: string | undefined;
+  status?: "pending" | "approved" | undefined;
+  billable?: boolean | undefined;
+  search?: string | undefined;
 }
 
 export type Route =
@@ -595,7 +595,7 @@ export type Route =
       scale?: "day" | "week";
       date?: string;
       rows?: "project" | "category";
-      filters?: TimesheetFilters;
+      filters?: TimesheetFilters | undefined;
     }
   | {
       name: "projects";
@@ -618,7 +618,10 @@ export type Route =
   | {
       name: "invoices";
       invoiceId?: string;
-      compose?: { clientId?: string; projectId?: string };
+      compose?: {
+        clientId?: string | undefined;
+        projectId?: string | undefined;
+      };
     }
   | {
       name: "settings";

@@ -1,4 +1,4 @@
-scripts/lint-skills/lint.ts	1441
+scripts/lint-skills/lint.ts	1382
 src-tauri/cli/src/main.rs	1362
 src-tauri/core/src/activity.rs	4375
 src-tauri/core/src/activity/history.rs	1320
@@ -11,6 +11,6 @@ src-tauri/core/src/timers.rs	1729
 src-tauri/src/ai/worker.rs	1632
 src-tauri/src/breaks/engine.rs	1997
 src-tauri/src/commands.rs	1415
-src/pages/MyTimesheet.tsx	1425
+src/pages/MyTimesheet.tsx	1370
 src/pages/Settings.tsx	1953
 src/pages/TimeEntries.tsx	1457

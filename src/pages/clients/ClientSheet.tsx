@@ -7,7 +7,7 @@ import { describeError } from "../../lib/api";
 import type { Client } from "../../lib/types";
 
 interface ClientSheetProps {
-  client?: Client;
+  client?: Client | undefined;
   onClose: () => void;
   onSaved: (client: Client) => void;
 }

@@ -22,7 +22,8 @@ export function assignColors(keys: Iterable<string>): Map<string, string> {
       slot = (slot + 1) % PALETTE.length;
     }
     taken.add(slot);
-    colors.set(key, PALETTE[slot]);
+    const color = PALETTE[slot];
+    if (color !== undefined) colors.set(key, color);
   }
   return colors;
 }

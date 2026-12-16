@@ -31,9 +31,9 @@ function spanBounds(span: Span): { start: number; end: number } {
 
 interface TimePickerProps {
   clientId: string;
-  invoiceId?: string;
+  invoiceId?: string | undefined;
   excluded: ReadonlySet<string>;
-  projectId?: string;
+  projectId?: string | undefined;
   onAdd: (entries: BillableEntry[]) => void;
   onClose: () => void;
 }
@@ -86,11 +86,18 @@ export function TimePicker({
     [entries, project],
   );
   const groups = useMemo(() => {
-    const byProject = new Map<string, BillableEntry[]>();
+    const byProject = new Map<
+      string,
+      { projectId: string; projectName: string; entries: BillableEntry[] }
+    >();
     for (const entry of visible) {
-      const list = byProject.get(entry.projectId) ?? [];
-      list.push(entry);
-      byProject.set(entry.projectId, list);
+      const group = byProject.get(entry.projectId) ?? {
+        projectId: entry.projectId,
+        projectName: entry.projectName,
+        entries: [],
+      };
+      group.entries.push(entry);
+      byProject.set(entry.projectId, group);
     }
     return [...byProject.values()];
   }, [visible]);
@@ -181,34 +188,37 @@ export function TimePicker({
       ) : (
         <div className="space-y-3">
           {groups.map((group) => {
-            const ids = group.map((e) => e.entryId);
+            const ids = group.entries.map((e) => e.entryId);
             const allOn = ids.every((id) => selected.has(id));
             return (
               <fieldset
-                key={group[0].projectId}
+                key={group.projectId}
                 className="min-w-0 overflow-hidden rounded-lg border border-line"
               >
-                <legend className="sr-only">{group[0].projectName}</legend>
+                <legend className="sr-only">{group.projectName}</legend>
                 <label className="flex items-center gap-2 border-line border-b bg-surface px-3 py-2 font-semibold text-fg-strong">
                   <input
                     type="checkbox"
                     className="accent-accent"
                     checked={allOn}
                     onChange={(event) => toggle(ids, event.target.checked)}
-                    aria-label={`Select all ${group[0].projectName} time`}
+                    aria-label={`Select all ${group.projectName} time`}
                   />
                   <span className="min-w-0 flex-1 truncate">
-                    {group[0].projectName}
+                    {group.projectName}
                   </span>
                   <span className="font-normal text-fg-soft tabular-nums">
                     {formatQuantity(
-                      group.reduce((s, e) => s + e.quantityHundredths, 0),
+                      group.entries.reduce(
+                        (s, e) => s + e.quantityHundredths,
+                        0,
+                      ),
                     )}{" "}
                     h
                   </span>
                 </label>
                 <ul>
-                  {group.map((entry) => (
+                  {group.entries.map((entry) => (
                     <li
                       key={entry.entryId}
                       className="border-line/60 border-b last:border-b-0"

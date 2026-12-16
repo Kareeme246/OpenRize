@@ -11,12 +11,12 @@ import { Field, Sheet } from "./Sheet";
 
 interface AddTimeSheetProps {
   date: Date;
-  initialStartMs?: number;
-  initialEndMs?: number;
+  initialStartMs?: number | undefined;
+  initialEndMs?: number | undefined;
   initialDescription?: string;
-  initialProjectId?: string;
-  initialCategoryId?: string;
-  initialBillable?: boolean;
+  initialProjectId?: string | undefined;
+  initialCategoryId?: string | undefined;
+  initialBillable?: boolean | undefined;
   categories: Category[];
   projects: Project[];
   onClose: () => void;
@@ -24,7 +24,7 @@ interface AddTimeSheetProps {
 }
 
 function at(day: string, time: string): number {
-  const [hours, minutes] = time.split(":").map(Number);
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
   const date = parseLocalDate(day);
   date.setHours(hours, minutes, 0, 0);
   return date.getTime();

@@ -59,7 +59,7 @@ const ORIGINS: Record<string, string> = {
 
 interface ProjectDetailProps {
   project: Project;
-  stats?: ProjectStats;
+  stats?: ProjectStats | undefined;
   catalog: Catalog;
   onBack: () => void;
   onEdit: () => void;
@@ -117,8 +117,8 @@ export function ProjectDetail({
     };
     const lastWeeks: EntryQuery = {
       ...everything,
-      startMs: weekEdges[0],
-      endMs: weekEdges[weekEdges.length - 1],
+      startMs: weekEdges[0] ?? everything.startMs,
+      endMs: weekEdges[weekEdges.length - 1] ?? everything.endMs,
     };
     try {
       const [categories, weeks, apps, recent, rules] = await Promise.all([

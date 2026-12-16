@@ -213,9 +213,11 @@ function expectOne(
   const findings = lintRepo(repo(overrides));
   const hits = only(findings, rule);
   assert.equal(hits.length, 1, JSON.stringify(findings, null, 2));
-  assert.equal(hits[0].file, file);
-  assert.equal(hits[0].line, line);
-  return hits[0];
+  const [hit] = hits;
+  assert.ok(hit);
+  assert.equal(hit.file, file);
+  assert.equal(hit.line, line);
+  return hit;
 }
 
 const SKILL_FILE = ".agents/skills/demo/SKILL.md";
@@ -439,7 +441,7 @@ test("feature-route: unknown, duplicated and unowned routes", () => {
   });
   const findings = only(lintRepo(repo({ [TIM]: duplicated })), "feature-route");
   assert.deepEqual(findings.map((f) => f.file).sort(), [CAL, TIM]);
-  assert.match(findings[0].message, /owned by 2 features/);
+  assert.match(findings[0]?.message ?? "", /owned by 2 features/);
   const unowned = feature({
     id: "timers",
     title: "Timers",

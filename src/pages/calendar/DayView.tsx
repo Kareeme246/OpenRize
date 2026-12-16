@@ -35,13 +35,13 @@ interface DayViewProps {
   segments: ActivitySegment[];
   breaks: BreakEntry[];
   loading: boolean;
-  selectedId?: string;
+  selectedId?: string | undefined;
   categoryById: Map<string, Category>;
   projectById: Map<string, Project>;
   onSelect: (id: string) => void;
   onEmpty: () => void;
   onCreate: (startMs: number, endMs: number) => void;
-  splitPick?: { id: string; at: number };
+  splitPick?: { id: string; at: number } | undefined;
   onPickSplit?: (at: number) => void;
   now: number;
 }
@@ -587,7 +587,7 @@ interface LaneBlockProps {
   top: number;
   height: number;
   selected: boolean;
-  color?: string;
+  color?: string | undefined;
   label: string;
   onSelect: (id: string) => void;
 }
@@ -638,7 +638,7 @@ function LaneBlock({
 
 interface NowLineProps {
   top: number;
-  recording?: { startedAt: number; now: number };
+  recording?: { startedAt: number; now: number } | undefined;
   compact?: boolean;
 }
 

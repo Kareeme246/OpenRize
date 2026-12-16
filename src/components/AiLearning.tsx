@@ -266,7 +266,7 @@ function CalibrationChart({ bins }: { bins: ReliabilityBin[] }) {
   const most = Math.max(1, ...bins.map((b) => b.count));
   const radius = (count: number): number => 4 + 5 * Math.sqrt(count / most);
   const ticks = [0, 0.25, 0.5, 0.75, 1];
-  const active = hover === null ? null : bins[hover];
+  const active = hover === null ? null : (bins[hover] ?? null);
 
   return (
     <div className="relative">

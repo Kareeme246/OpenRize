@@ -129,7 +129,7 @@ export function ClientDetail({
     [rollup.projects, stats],
   );
 
-  const details: { label: string; value?: string }[] = [
+  const details: { label: string; value?: string | undefined }[] = [
     { label: "Email", value: client.email },
     { label: "Address", value: client.address },
     {

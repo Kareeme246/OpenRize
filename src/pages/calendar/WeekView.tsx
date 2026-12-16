@@ -30,12 +30,12 @@ interface WeekViewProps {
   entries: TimeEntry[];
   breaks: BreakEntry[];
   loading: boolean;
-  selectedId?: string;
+  selectedId?: string | undefined;
   categoryById: Map<string, Category>;
   projectById: Map<string, Project>;
   onSelect: (id: string) => void;
   onOpenDay: (date: string) => void;
-  splitPick?: { id: string; at: number };
+  splitPick?: { id: string; at: number } | undefined;
   onPickSplit?: (at: number) => void;
   now?: number;
 }

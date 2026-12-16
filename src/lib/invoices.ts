@@ -127,13 +127,13 @@ export function sameFrom(a: FromFields, b: FromFields): boolean {
 export interface DraftLine {
   key: string;
   kind: InvoiceLineKind;
-  entryId?: string;
+  entryId?: string | undefined;
   description: string;
   quantity: string;
   unit: string;
   rate: string;
-  detail?: string;
-  trackedHundredths?: number;
+  detail?: string | undefined;
+  trackedHundredths?: number | undefined;
 }
 
 let lineCounter = 0;

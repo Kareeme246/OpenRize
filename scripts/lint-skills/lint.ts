@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
+import { atCommandPosition, type Token, tokenize } from "./shell.ts";
 
 export interface Finding {
   file: string;
@@ -123,20 +124,21 @@ export function scanLines(text: string): MdLine[] {
   lines.forEach((line, index) => {
     const n = index + 1;
     const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    const [, fence = "", info = ""] = match ?? [];
     if (open) {
       if (
         match &&
-        match[1][0] === open.char &&
-        match[1].length >= open.length &&
-        match[2].trim() === ""
+        fence[0] === open.char &&
+        fence.length >= open.length &&
+        info.trim() === ""
       ) {
         open = null;
         out.push({ n, text: line, kind: "marker" });
       } else {
         out.push({ n, text: line, kind: "fence" });
       }
-    } else if (match && !(match[1][0] === "`" && match[2].includes("`"))) {
-      open = { char: match[1][0], length: match[1].length };
+    } else if (match && !(fence[0] === "`" && info.includes("`"))) {
+      open = { char: fence.charAt(0), length: fence.length };
       out.push({ n, text: line, kind: "marker" });
     } else {
       out.push({ n, text: line, kind: "text" });
@@ -208,7 +210,7 @@ export function parseUsageVerbs(source: string, anchor: RegExp): Set<string> {
   for (const line of lines.slice(first + 1)) {
     if (/^Options/.test(line)) break;
     const match = /^ {2}([a-z][a-z0-9-]*)(?=\s|$)/.exec(line);
-    if (match) verbs.add(match[1]);
+    if (match?.[1]) verbs.add(match[1]);
   }
   return verbs;
 }
@@ -232,8 +234,8 @@ export function parseRizeCatalog(markdown: string): {
     if (!line.startsWith("|")) continue;
     const cells = splitCells(line);
     if (cells.length < 2) continue;
-    const status = cells[cells.length - 1];
-    const segments = [...cells[0].matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+    const [first = "", status = ""] = [cells[0], cells[cells.length - 1]];
+    const segments = [...first.matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? "");
     let group: string | null = null;
     const record = (g: string, sub: string | null) => {
       if (status === "Shipped") {
@@ -256,7 +258,7 @@ export function parseRizeCatalog(markdown: string): {
           group = null;
         }
       } else if (group && !/^[-<]/.test(segment)) {
-        if (IDENT_RE.test(words[0])) record(group, words[0]);
+        if (words[0] && IDENT_RE.test(words[0])) record(group, words[0]);
       }
     }
   }
@@ -288,82 +290,12 @@ export function loadCatalog(root: string): Catalog {
   };
 }
 
-export interface Token {
-  text: string;
-  kind: "word" | "quoted" | "op";
-}
-
-export function tokenize(source: string): Token[] {
-  const tokens: Token[] = [];
-  let current = "";
-  let has = false;
-  let quoted = false;
-  const flush = () => {
-    if (has) tokens.push({ text: current, kind: quoted ? "quoted" : "word" });
-    current = "";
-    has = false;
-    quoted = false;
-  };
-  for (let i = 0; i < source.length; i++) {
-    const ch = source[i];
-    if (ch === " " || ch === "\t") {
-      flush();
-    } else if (ch === "#" && !has) {
-      break;
-    } else if (ch === "\\") {
-      if (i + 1 < source.length) {
-        current += source[++i];
-        has = true;
-      }
-    } else if (ch === '"' || ch === "'") {
-      has = true;
-      quoted = true;
-      i++;
-      while (i < source.length && source[i] !== ch) {
-        if (ch === '"' && source[i] === "\\" && i + 1 < source.length) i++;
-        current += source[i++];
-      }
-    } else if ("|&;<>()`".includes(ch)) {
-      if (ch === "(" && current.endsWith("$")) current = current.slice(0, -1);
-      flush();
-      tokens.push({ text: ch, kind: "op" });
-    } else {
-      current += ch;
-      has = true;
-    }
-  }
-  flush();
-  return tokens;
-}
-
-const COMMAND_PREFIXES = new Set([
-  "then",
-  "do",
-  "else",
-  "exec",
-  "time",
-  "sudo",
-  "command",
-  "$",
-]);
-
-function atCommandPosition(tokens: Token[], i: number): boolean {
-  if (i === 0) return true;
-  const prev = tokens[i - 1];
-  if (prev.kind === "op") return true;
-  if (prev.kind !== "word") return false;
-  return (
-    /^[A-Za-z_][A-Za-z0-9_]*=/.test(prev.text) ||
-    COMMAND_PREFIXES.has(prev.text)
-  );
-}
-
 function readRizeWords(tokens: Token[], from: number): string[] {
   const words: string[] = [];
   let i = from;
-  while (i < tokens.length && words.length < 2) {
+  while (words.length < 2) {
     const token = tokens[i];
-    if (token.kind !== "word") break;
+    if (token?.kind !== "word") break;
     if (RIZE_GLOBAL_FLAGS.has(token.text)) {
       i++;
     } else if (token.text === "--data-dir") {
@@ -389,7 +321,7 @@ function plannedNote(catalog: Catalog, key: string): string | null {
 
 export function rizeProblem(words: string[], catalog: Catalog): string | null {
   if (words.length === 0) return null;
-  const [group, sub] = words;
+  const [group = "", sub] = words;
   const subs = catalog.rize.get(group);
   if (!subs) {
     const planned = plannedNote(catalog, group);
@@ -421,7 +353,7 @@ export function commandProblems(tokens: Token[], catalog: Catalog): string[] {
   const out: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
-    if (token.kind !== "word") continue;
+    if (token?.kind !== "word") continue;
     const driver = driverKind(token.text);
     if (driver) {
       const verb = tokens[i + 1];
@@ -436,11 +368,11 @@ export function commandProblems(tokens: Token[], catalog: Catalog): string[] {
           let j = i + 2;
           while (
             tokens[j]?.kind === "word" &&
-            (tokens[j].text === "-s" || tokens[j].text === "--session")
+            (tokens[j]?.text === "-s" || tokens[j]?.text === "--session")
           ) {
             j += 2;
           }
-          if (tokens[j]?.kind === "word" && tokens[j].text === "--") {
+          if (tokens[j]?.kind === "word" && tokens[j]?.text === "--") {
             const problem = rizeProblem(readRizeWords(tokens, j + 1), catalog);
             if (problem) out.push(problem);
           }
@@ -455,8 +387,12 @@ export function commandProblems(tokens: Token[], catalog: Catalog): string[] {
       if (problem) out.push(problem);
     } else if (token.text === "pnpm") {
       let j = i + 1;
-      while (tokens[j]?.kind === "word" && tokens[j].text.startsWith("-")) {
-        j += ["--dir", "-C", "--filter", "-F"].includes(tokens[j].text) ? 2 : 1;
+      for (
+        let flag = tokens[j];
+        flag?.kind === "word" && flag.text.startsWith("-");
+        flag = tokens[j]
+      ) {
+        j += ["--dir", "-C", "--filter", "-F"].includes(flag.text) ? 2 : 1;
       }
       const name = tokens[j];
       if (name?.kind === "word" && /^[A-Za-z0-9][\w:.-]*$/.test(name.text)) {
@@ -491,7 +427,7 @@ export function ruleLink(root: string, file: string, text: string): Finding[] {
     for (const match of masked.matchAll(
       /\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g,
     )) {
-      const target = match[1];
+      const target = match[1] ?? "";
       if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("#"))
         continue;
       const clean = target.replace(/[#?].*$/, "");
@@ -596,18 +532,20 @@ function splitFrontmatter(lines: string[]): { close: number } | null {
 
 function unquote(value: string): string {
   const match = /^(["'])(.*)\1$/.exec(value);
-  return match ? match[2] : value;
+  return match?.[2] ?? value;
 }
 
 function readSkillFields(lines: string[], close: number): RawField[] {
   const fields: RawField[] = [];
   for (let i = 1; i < close; i++) {
-    const match = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(lines[i]);
+    const line = lines[i] ?? "";
+    const [match, key = "", value = ""] =
+      /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line) ?? [];
+    const last = fields[fields.length - 1];
     if (match) {
-      fields.push({ key: match[1], value: match[2].trim(), line: i + 1 });
-    } else if (/^\s+\S/.test(lines[i]) && fields.length > 0) {
-      const last = fields[fields.length - 1];
-      last.value = `${last.value} ${lines[i].trim()}`.trim();
+      fields.push({ key, value: value.trim(), line: i + 1 });
+    } else if (/^\s+\S/.test(line) && last) {
+      last.value = `${last.value} ${line.trim()}`.trim();
     }
   }
   for (const field of fields) {
@@ -785,8 +723,8 @@ export function ruleFeatureFrontmatter(
   text: string,
 ): { findings: Finding[]; feature: Feature; bodyStart: number } {
   const findings: Finding[] = [];
-  const add = (line: number, message: string) =>
-    findings.push(finding(file, line, "feature-frontmatter", message));
+  const add = (line: number | undefined, message: string) =>
+    findings.push(finding(file, line ?? 1, "feature-frontmatter", message));
   const feature = EMPTY_FEATURE(stem, file);
   const lines = text.split("\n");
   if (!IDENT_RE.test(stem)) {
@@ -809,7 +747,8 @@ export function ruleFeatureFrontmatter(
   const values = new Map<string, Value>();
   for (let i = 1; i < block.close; i++) {
     const n = i + 1;
-    const match = /^([a-z][a-z-]*): (\S.*)$/.exec(lines[i].trimEnd());
+    const [match, key = "", raw = ""] =
+      /^([a-z][a-z-]*): (\S.*)$/.exec((lines[i] ?? "").trimEnd()) ?? [];
     if (!match) {
       add(
         n,
@@ -817,7 +756,6 @@ export function ruleFeatureFrontmatter(
       );
       continue;
     }
-    const [, key, raw] = match;
     if (values.has(key)) {
       add(n, `duplicate key \`${key}\`; keep one`);
       continue;
@@ -968,7 +906,8 @@ export function ruleFeatureBody(
     .filter((line) => line.kind === "text");
   const headings = body.flatMap((line) => {
     const match = /^(#{1,6}) +(.+?)\s*$/.exec(line.text);
-    return match ? [{ n: line.n, level: match[1].length, text: match[2] }] : [];
+    const [, marks = "", text = ""] = match ?? [];
+    return match ? [{ n: line.n, level: marks.length, text }] : [];
   });
   const h1s = headings.filter((h) => h.level === 1);
   if (h1s.length === 0) {
@@ -978,10 +917,11 @@ export function ruleFeatureBody(
       for (const extra of h1s.slice(1))
         add(extra.n, "only one H1 is allowed; make this an H2 or remove it");
     }
-    if (title && h1s[0].text !== title)
+    const [h1] = h1s;
+    if (title && h1 && h1.text !== title)
       add(
-        h1s[0].n,
-        `H1 must be exactly "# ${title}" (the frontmatter title); it is "# ${h1s[0].text}"`,
+        h1.n,
+        `H1 must be exactly "# ${title}" (the frontmatter title); it is "# ${h1.text}"`,
       );
   }
   const h2s = headings.filter((h) => h.level === 2);
@@ -1073,7 +1013,7 @@ export function parseRoutes(
     const at = anchor + (match.index ?? 0);
     if (depth[at] !== 1) continue;
     routes.push({
-      name: match[1],
+      name: match[1] ?? "",
       line: clean.slice(0, at).split("\n").length,
     });
   }
@@ -1196,10 +1136,10 @@ export function ruleFeatureRize(catalog: Catalog, feature: Feature): Finding[] {
       add(`"${item}": ${problem}`);
     } else if (
       rest.length === 1 &&
-      (catalog.rize.get(rest[0])?.size ?? 0) > 0
+      (catalog.rize.get(rest[0] ?? "")?.size ?? 0) > 0
     ) {
       add(
-        `"${item}" needs a subcommand (${[...(catalog.rize.get(rest[0]) ?? [])].join(", ")})`,
+        `"${item}" needs a subcommand (${[...(catalog.rize.get(rest[0] ?? "") ?? [])].join(", ")})`,
       );
     }
   }
@@ -1256,12 +1196,13 @@ export function ruleFeatureIndex(
         );
         continue;
       }
-      const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(cells[0]);
+      const [link, text = "", target = ""] =
+        /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(cells[0] ?? "") ?? [];
       if (!link) {
         add(line.n, "first cell must be a relative link like [Title](id.md)");
         continue;
       }
-      rows.push({ n: line.n, text: link[1], target: link[2] });
+      rows.push({ n: line.n, text, target });
     }
   }
   const linked = new Map<string, number>();
@@ -1287,7 +1228,7 @@ export function ruleFeatureIndex(
         `link text "${row.text}" must equal the feature title "${title}"`,
       );
   }
-  const anchor = headerAt === -1 ? 1 : scanned[headerAt].n;
+  const anchor = scanned[headerAt]?.n ?? 1;
   if (headerAt !== -1) {
     for (const stem of stems) {
       if (!linked.has(stem))
@@ -1344,7 +1285,7 @@ export function loadFeatures(root: string): Feature[] {
   const index = readText(root, `${FEATURES_DIR}/README.md`) ?? "";
   const order: string[] = [];
   for (const match of index.matchAll(/^\|\s*\[[^\]]+\]\(([^)\s]+)\.md\)/gm))
-    order.push(match[1]);
+    order.push(match[1] ?? "");
   const rank = (id: string) => {
     const at = order.indexOf(id);
     return at === -1 ? order.length : at;

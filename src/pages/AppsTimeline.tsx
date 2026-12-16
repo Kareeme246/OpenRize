@@ -29,7 +29,10 @@ interface Props {
   projects: Project[];
   onUpdate: (
     app: AppRecord,
-    changes: { defaultCategoryId?: string; defaultProjectId?: string },
+    changes: {
+      defaultCategoryId?: string | undefined;
+      defaultProjectId?: string | undefined;
+    },
   ) => void;
 }
 

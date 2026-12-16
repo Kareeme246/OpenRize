@@ -17,6 +17,9 @@ fi
 echo "==> tsc (typecheck)"
 pnpm exec tsc --noEmit
 
+echo "==> tsc (vite config)"
+pnpm exec tsc -p tsconfig.node.json --noEmit
+
 echo "==> tsc (R2 publisher)"
 pnpm exec tsc -p scripts/publish-r2
 

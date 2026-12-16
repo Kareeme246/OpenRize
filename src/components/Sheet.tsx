@@ -112,7 +112,7 @@ export function Field({
   children,
 }: {
   label: string;
-  htmlFor?: string;
+  htmlFor?: string | undefined;
   hint?: ReactNode;
   children: ReactNode;
 }) {

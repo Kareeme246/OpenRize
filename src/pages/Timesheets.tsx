@@ -140,11 +140,11 @@ export function Timesheets({
     () =>
       summarize(
         entries,
-        shownEdges[0],
-        shownEdges[shownEdges.length - 1],
+        shownEdges[0] ?? start,
+        shownEdges[shownEdges.length - 1] ?? end,
         isReviewable,
       ),
-    [entries, shownEdges],
+    [entries, shownEdges, start, end],
   );
 
   const setRoute = (patch: Partial<TimesheetsRoute>): void =>

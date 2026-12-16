@@ -20,7 +20,7 @@ function clock(ms: number): string {
 }
 
 function timeInside(entry: TimeEntry, value: string): number {
-  const [hours, minutes] = value.split(":").map(Number);
+  const [hours = 0, minutes = 0] = value.split(":").map(Number);
   const date = new Date(entry.startedAt);
   date.setHours(hours, minutes, 0, 0);
   if (date.getTime() <= entry.startedAt) date.setDate(date.getDate() + 1);

@@ -15,7 +15,7 @@ interface EntryReviewSheetProps {
   review: EntryReview;
   categories: Category[];
   projects: Project[];
-  reviewPosition?: { index: number; total: number };
+  reviewPosition?: { index: number; total: number } | undefined;
   mergeCandidates?: MergeCandidates;
   onAccept?: (id: string) => void;
   onReject?: (id: string) => void;

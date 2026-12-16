@@ -14,6 +14,7 @@ import { formatDuration, formatTime } from "../../lib/format";
 import { formatTargetHours } from "../../lib/settings";
 import {
   decimalHours,
+  emptyCell,
   NONE,
   type Sheet,
   type SheetCell,
@@ -33,6 +34,16 @@ const TODAY: CSSProperties = {
 const FILLED: CSSProperties = {
   backgroundColor: "color-mix(in srgb, var(--accent) 30%, var(--bg-panel))",
 };
+
+function byColumn(
+  columns: Column[],
+  days: SheetCell[],
+): { column: Column; cell: SheetCell }[] {
+  return columns.map((column, day) => ({
+    column,
+    cell: days[day] ?? emptyCell(),
+  }));
+}
 
 interface Column {
   start: number;
@@ -59,8 +70,8 @@ export interface SheetGridProps {
   catalog: Catalog;
   targetMs: number;
   emptyTitle: string;
-  emptyHint?: string;
-  emptyAction?: ReactNode;
+  emptyHint?: string | undefined;
+  emptyAction?: ReactNode | undefined;
   onOpenDay: (dayStart: number) => void;
   onReview: () => void;
   onApprove: (entry: TimeEntry) => void;
@@ -356,8 +367,7 @@ export function SheetGrid({
             </span>
           </button>
         </th>
-        {row.days.map((cell, day) => {
-          const column = columns[day];
+        {byColumn(columns, row.days).map(({ column, cell }) => {
           const label = decimalHours(cell.ms);
           return (
             <td
@@ -420,11 +430,11 @@ export function SheetGrid({
                       <span className="truncate">{childName.label}</span>
                     </span>
                   </th>
-                  {child.days.map((cell, day) => (
+                  {byColumn(columns, child.days).map(({ column, cell }) => (
                     <td
-                      key={columns[day].start}
+                      key={column.start}
                       className="relative px-1 py-1.5 text-center text-[12px] text-fg-muted tabular-nums"
-                      style={columnStyle(columns[day])}
+                      style={columnStyle(column)}
                     >
                       {decimalHours(cell.ms) || (
                         <span className="text-fg-ghost">–</span>
@@ -565,11 +575,11 @@ export function SheetGrid({
                           : (catalog.clientById.get(group.key)?.name ??
                             "Unknown client")}
                       </th>
-                      {group.days.map((cell, day) => (
+                      {byColumn(columns, group.days).map(({ column, cell }) => (
                         <td
-                          key={columns[day].start}
+                          key={column.start}
                           className="px-1 py-2 text-center text-[11.5px] text-fg-soft tabular-nums"
-                          style={columnStyle(columns[day])}
+                          style={columnStyle(column)}
                         >
                           {decimalHours(cell.ms)}
                         </td>
@@ -596,11 +606,11 @@ export function SheetGrid({
                 color="var(--accent)"
               />
             </th>
-            {sheet.days.map((cell, day) => (
+            {byColumn(columns, sheet.days).map(({ column, cell }) => (
               <td
-                key={columns[day].start}
+                key={column.start}
                 className="relative px-1 py-4 text-center font-semibold text-[14px] text-fg-strong tabular-nums"
-                style={columnStyle(columns[day])}
+                style={columnStyle(column)}
               >
                 {decimalHours(cell.ms) || (
                   <span className="font-normal text-fg-ghost">–</span>

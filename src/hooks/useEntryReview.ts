@@ -16,7 +16,7 @@ export interface SplitStage {
 }
 
 export interface EntryReview {
-  selectedId?: string;
+  selectedId?: string | undefined;
   detail: EntryDetail | null;
   error: string | null;
   select: (id?: string) => void;

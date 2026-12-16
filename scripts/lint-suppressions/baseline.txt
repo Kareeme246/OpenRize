@@ -35,4 +35,3 @@ src/pages/ai/ActionCard.tsx	1
 src/pages/categories/CategorySheet.tsx	1
 src/pages/clients/ClientSheet.tsx	1
 src/pages/projects/ProjectSheet.tsx	2
-vite.config.ts	1

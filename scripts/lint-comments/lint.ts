@@ -222,7 +222,7 @@ export const lexHtml: Lexer = (text) => {
 };
 
 function shellWordStart(text: string, i: number): boolean {
-  return i === 0 || /[\s;|&()]/.test(text[i - 1]);
+  return i === 0 || /[\s;|&()]/.test(text.charAt(i - 1));
 }
 
 function shellScan(
@@ -265,7 +265,7 @@ function shellScan(
         text.slice(i, i + 80),
       );
       if (m) {
-        heredocs.push({ word: m[3], strip: m[1] === "-" });
+        heredocs.push({ word: m[3] ?? "", strip: m[1] === "-" });
         i += m[0].length;
       } else i += 2;
     } else if (untilParen && ch === "(") {
@@ -307,7 +307,7 @@ export const lexYaml: Lexer = (text) => {
       if (quote) {
         if (ch === "\\" && quote === '"') i++;
         else if (ch === quote) quote = null;
-      } else if (ch === "#" && (i === 0 || /\s/.test(line[i - 1]))) {
+      } else if (ch === "#" && (i === 0 || /\s/.test(line.charAt(i - 1)))) {
         spans.push({
           start: offset + i,
           end: offset + line.length,
@@ -316,7 +316,7 @@ export const lexYaml: Lexer = (text) => {
         break;
       } else if (
         (ch === '"' || ch === "'") &&
-        (i === 0 || /[\s:[{,(=]/.test(line[i - 1]))
+        (i === 0 || /[\s:[{,(=]/.test(line.charAt(i - 1)))
       )
         quote = ch;
     }
@@ -352,7 +352,10 @@ export const lexNsis: Lexer = (text) => {
   let i = 0;
   while (i < text.length) {
     const ch = text[i];
-    if ((ch === ";" || ch === "#") && (i === 0 || /\s/.test(text[i - 1]))) {
+    if (
+      (ch === ";" || ch === "#") &&
+      (i === 0 || /\s/.test(text.charAt(i - 1)))
+    ) {
       const end = lineEnd(text, i);
       spans.push({ start: i, end, kind: "line" });
       i = end;
@@ -546,7 +549,7 @@ export function extractComments(file: string, raw: string): Comment[] {
     let hi = lineStarts.length - 1;
     while (lo < hi) {
       const mid = (lo + hi + 1) >> 1;
-      if (lineStarts[mid] <= pos) lo = mid;
+      if ((lineStarts[mid] ?? 0) <= pos) lo = mid;
       else hi = mid - 1;
     }
     return lo + 1;
@@ -604,9 +607,10 @@ export function extractComments(file: string, raw: string): Comment[] {
     groups.push(current);
   }
 
-  return groups.map((g) => {
+  return groups.flatMap((g) => {
     const first = g.spans[0];
     const last = g.spans[g.spans.length - 1];
+    if (!first || !last) return [];
     const source = g.spans.map((s) => text.slice(s.start, s.end)).join("\n");
     const body = stripMarkers(source);
     const isDoc = /^\s*(\/\/\/|\/\/!|\/\*\*|\/\*!)/.test(
@@ -682,7 +686,7 @@ export function parseBaseline(text: string): BaselineEntry[] {
     .filter((l) => l.trim() !== "")
     .map((l) => {
       const [file, hash, ...rest] = l.split("\t");
-      return { file, hash, preview: rest.join("\t") };
+      return { file: file ?? "", hash: hash ?? "", preview: rest.join("\t") };
     });
 }
 
@@ -718,13 +722,13 @@ export function reconcile(
   const unmatched: [number, Comment][] = [];
   for (const c of comments) {
     if (c.directive) {
-      const adr = ADR_POINTER.exec(c.body);
-      if (adr && !existsSync(join(root, adr[1])))
+      const adr = ADR_POINTER.exec(c.body)?.[1];
+      if (adr && !existsSync(join(root, adr)))
         findings.push({
           file: c.file,
           line: c.line,
           rule: "missing-adr",
-          message: `${adr[1]} does not exist`,
+          message: `${adr} does not exist`,
         });
       continue;
     }
@@ -738,7 +742,7 @@ export function reconcile(
   const byHash = new Map<string, string[]>();
   for (const [k, n] of pool)
     for (let i = 0; i < n; i++) {
-      const [file, hash] = k.split("\t");
+      const [file = "", hash = ""] = k.split("\t");
       byHash.set(hash, [...(byHash.get(hash) ?? []), file]);
     }
   for (const [slot, c] of unmatched) {
@@ -816,7 +820,7 @@ export function count(root: string, comments: Comment[]): Counts {
         const o = owner[pos + i];
         if (o === 1) plain = true;
         else if (o === 2) directive = true;
-        else if (!/\s/.test(line[i])) code = true;
+        else if (!/\s/.test(line.charAt(i))) code = true;
       }
       if (plain || directive) commentLines++;
       if (directive) directiveLines++;

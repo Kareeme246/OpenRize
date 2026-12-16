@@ -38,7 +38,7 @@ interface PickOption {
 
 interface FieldModel {
   field: SuggestionField;
-  suggestion?: FieldSuggestion;
+  suggestion?: FieldSuggestion | undefined;
   rejected: boolean;
   value: string | null;
   options: PickOption[];
@@ -103,16 +103,16 @@ export interface EntryReviewPanelProps {
   categories: Category[];
   projects: Project[];
   suggestProjects: boolean;
-  reviewPosition?: { index: number; total: number };
+  reviewPosition?: { index: number; total: number } | undefined;
   onClose: () => void;
   onAccept: () => void;
   onReject: () => void;
   onUnapprove: () => void;
   onSplit: () => void;
-  onMergePrev?: () => void;
-  onMergeNext?: () => void;
-  mergeBlocked?: { prev?: string; next?: string };
-  mergeGap?: { prev?: number; next?: number };
+  onMergePrev?: (() => void) | undefined;
+  onMergeNext?: (() => void) | undefined;
+  mergeBlocked?: { prev?: string | undefined; next?: string | undefined };
+  mergeGap?: { prev?: number | undefined; next?: number | undefined };
   onDelete: () => void;
   onRetry: () => void;
   onSetField: (field: SuggestionField, valueId: string | null) => void;
@@ -120,7 +120,7 @@ export interface EntryReviewPanelProps {
   onSaveDescription: (description: string) => void;
   onSetTimes: (startedAt: number, endedAt: number) => void;
   onResolveRule: (suggestion: RuleSuggestion, accept: boolean) => void;
-  onManageCategories?: () => void;
+  onManageCategories?: (() => void) | undefined;
   formatTime: (epochMs: number) => string;
   formatDuration: (ms: number) => string;
 }
@@ -858,7 +858,7 @@ function FieldSection({
   onActivate: () => void;
   onPick: (valueId: string | null) => void;
   nameOf: (valueId?: string) => string;
-  onManageCategories?: () => void;
+  onManageCategories?: (() => void) | undefined;
 }) {
   const { field, suggestion, value, options } = model;
   const current = options.find((option) => option.valueId === value);

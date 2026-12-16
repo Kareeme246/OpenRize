@@ -102,11 +102,20 @@ function budgetLines({
 }
 
 export function clampStyle(lines: number): CSSProperties {
+  if (lines <= 1) {
+    return {
+      display: "block",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+    };
+  }
   return {
     display: "-webkit-box",
     WebkitBoxOrient: "vertical",
     WebkitLineClamp: lines,
     overflow: "hidden",
+    overflowWrap: "anywhere",
     textOverflow: "ellipsis",
   };
 }
@@ -316,7 +325,7 @@ export function EntryBlock({
       {category && (
         <span
           className={`inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 font-medium text-[10px] leading-[15px] ${
-            budget.wrapRow ? "min-w-0 max-w-full" : "max-w-[55%] shrink-0"
+            budget.wrapRow ? "min-w-0 max-w-full" : "min-w-0 max-w-[55%]"
           }`}
           style={{
             backgroundColor: `color-mix(in srgb, ${category.color} 15%, transparent)`,

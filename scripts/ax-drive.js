@@ -96,6 +96,10 @@ function rootWindow() {
     warn("ax-drive: process " + pid + " has no window yet");
     return null;
   }
+  for (var i = 0; i < list.count; i++) {
+    var candidate = list.objectAtIndex(i);
+    if (strAttr(candidate, "AXSubrole") === "AXStandardWindow") return candidate;
+  }
   return list.objectAtIndex(0);
 }
 

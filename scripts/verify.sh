@@ -42,6 +42,9 @@ else
   node scripts/lint-comments/cli.ts
 fi
 
+echo "==> knip (dead code)"
+pnpm exec knip
+
 echo "==> tsc (ratchets)"
 pnpm exec tsc -p scripts/lint-ratchet
 
@@ -82,6 +85,9 @@ pnpm run test:publisher
 
 echo "==> tests (ratchets)"
 pnpm run test:ratchet
+
+echo "==> tests (scripts)"
+pnpm run test:scripts
 
 echo "==> cargo test (backend)"
 cargo test --manifest-path src-tauri/Cargo.toml --workspace --locked

@@ -132,7 +132,7 @@ export interface UpdateProject {
   hourlyRate?: number | null;
 }
 
-export type InvoiceStatus = "draft" | "open" | "paid" | "void";
+type InvoiceStatus = "draft" | "open" | "paid" | "void";
 export type InvoiceLineKind = "time" | "retainer" | "manual";
 
 export interface InvoiceLine {
@@ -262,7 +262,7 @@ export interface TimeEntry {
   dominantApp?: string | undefined;
 }
 
-export type ClassifyState = "queued" | "running" | "done" | "failed";
+type ClassifyState = "queued" | "running" | "done" | "failed";
 
 export type Band = "high" | "medium" | "low";
 
@@ -276,19 +276,19 @@ export interface EntryAi {
 
 export type SuggestionField = "category" | "project";
 
-export interface Signal {
+interface Signal {
   kind: "dominant" | "rule" | "knn" | "personal" | "llm" | "mention" | string;
   text: string;
 }
 
-export interface Dominant {
+interface Dominant {
   kind: "app" | "domain";
   key: string;
   label: string;
   share: number;
 }
 
-export interface Alternative {
+interface Alternative {
   valueId?: string;
   confidence: number;
 }
@@ -319,13 +319,13 @@ export interface RuleSuggestion {
   corrections: number;
 }
 
-export interface ClassifyJob {
+interface ClassifyJob {
   state: ClassifyState;
   attempts: number;
   lastError?: string;
 }
 
-export type AiLlmReason =
+type AiLlmReason =
   | "appleIntelligenceNotEnabled"
   | "modelNotReady"
   | "deviceNotEligible"
@@ -370,7 +370,7 @@ export interface ReliabilityBin {
   actual: number;
 }
 
-export interface ThresholdPreview {
+interface ThresholdPreview {
   percent: number;
   autoApproved: number;
   wrong: number;
@@ -423,7 +423,7 @@ export interface UpdateTimeEntry {
   billable?: boolean;
 }
 
-export type SessionKind = "activity" | "focus" | "break";
+type SessionKind = "activity" | "focus" | "break";
 
 export interface ActivitySegment {
   id: number;
@@ -469,13 +469,13 @@ export interface ActivityTick {
   trackingActive?: boolean;
 }
 
-export interface AppContribution {
+interface AppContribution {
   app: string;
   durationMs: number;
   percentage: number;
 }
 
-export interface TitleItem {
+interface TitleItem {
   title: string;
   app: string;
   startedAt: number;
@@ -670,7 +670,7 @@ export interface ProjectRule {
   origin: "manual" | "suggested" | "hint" | "app" | string;
 }
 
-export interface HintMatch {
+interface HintMatch {
   hint: string;
   matchKind?: string | null;
   pattern?: string | null;
@@ -714,7 +714,7 @@ export interface EnergySummary {
   windowDays: number;
 }
 
-export type UpdatePhase =
+type UpdatePhase =
   | { kind: "idle" }
   | { kind: "checking" }
   | { kind: "downloading"; downloaded: number; total: number | null }
@@ -726,7 +726,7 @@ export interface ReleaseNotes {
   notes: string;
 }
 
-export interface AvailableUpdate {
+interface AvailableUpdate {
   version: string;
   releases: ReleaseNotes[];
 }

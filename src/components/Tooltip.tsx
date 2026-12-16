@@ -13,7 +13,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-export type TooltipPlacement = "top" | "bottom" | "left" | "right";
+type TooltipPlacement = "top" | "bottom" | "left" | "right";
 
 const SHOW_DELAY_MS = 450;
 const WARM_WINDOW_MS = 300;
@@ -59,7 +59,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(value, Math.max(min, max)));
 }
 
-export function placeTooltip(
+function placeTooltip(
   anchor: DOMRect,
   width: number,
   height: number,

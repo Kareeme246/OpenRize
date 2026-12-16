@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 
-export interface PutOptions {
+interface PutOptions {
   contentType: string;
   cacheControl: string;
 }
@@ -12,7 +12,7 @@ export interface ObjectStore {
   delete(key: string): Promise<void>;
 }
 
-export const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
 
 function errorCode(body: string): number | undefined {
   try {

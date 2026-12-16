@@ -3,7 +3,7 @@ import type { ChatCard, ChatLink, ChatReceipt } from "../lib/chat";
 
 export type CardPhase = "open" | "applying" | "dismissed" | "handedOff";
 
-export type UndoPhase =
+type UndoPhase =
   | { state: "idle" }
   | { state: "undoing" }
   | { state: "undone"; message: string }

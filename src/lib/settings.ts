@@ -9,7 +9,7 @@ export type Shape = "rounded" | "sharper";
 export type SizeMode = "compact" | "normal" | "relaxed" | "veryRelaxed";
 export type CloseBehavior = "quit" | "hide";
 export type AiSuggest = "category" | "categoryProject";
-export type AiLlm = "apple" | "local" | "none";
+type AiLlm = "apple" | "local" | "none";
 
 export interface DaySchedule {
   enabled: boolean;
@@ -31,13 +31,13 @@ export interface TrackingHours {
   sunday: DaySchedule;
 }
 
-export const DEFAULT_DAY_SCHEDULE: DaySchedule = {
+const DEFAULT_DAY_SCHEDULE: DaySchedule = {
   enabled: true,
   start: "07:00",
   end: "19:00",
 };
 
-export const DEFAULT_TRACKING_HOURS: TrackingHours = {
+const DEFAULT_TRACKING_HOURS: TrackingHours = {
   enabled: true,
   perDay: false,
   defaultStart: "07:00",
@@ -167,7 +167,7 @@ export const WEEKDAYS_MON_FRI: Weekdays = {
 export const MAX_BREAK_MESSAGE_CHARS = 120;
 export const MAX_SCHEDULED_BREAKS = 12;
 
-export const DEFAULT_BREAK_SETTINGS: BreakSettings = {
+const DEFAULT_BREAK_SETTINGS: BreakSettings = {
   enabled: true,
   workMinutes: 50,
   breakMinutes: 5,
@@ -178,14 +178,14 @@ export const DEFAULT_BREAK_SETTINGS: BreakSettings = {
   schedules: [],
 };
 
-export type NotificationPlacement =
+type NotificationPlacement =
   | "topLeft"
   | "topRight"
   | "topCenter"
   | "bottomLeft"
   | "bottomRight";
 
-export interface StopwatchReminder {
+interface StopwatchReminder {
   enabled: boolean;
   afterMinutes: number;
 }
@@ -321,7 +321,7 @@ export interface StoragePaths {
 const THEME_HINT_KEY = "openrize.theme";
 const SHAPE_HINT_KEY = "openrize.shape";
 
-export function resolveTheme(theme: Theme): "light" | "dark" {
+function resolveTheme(theme: Theme): "light" | "dark" {
   if (theme !== "system") return theme;
   return window.matchMedia("(prefers-color-scheme: light)").matches
     ? "light"

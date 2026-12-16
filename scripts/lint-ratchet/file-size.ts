@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Checker, type Counts, trackedFiles } from "./ratchet.ts";
 
-export const WARN_LINES = 900;
+const WARN_LINES = 900;
 export const MAX_LINES = 1200;
 const SOURCES = /\.(ts|tsx|rs|go)$/;
 

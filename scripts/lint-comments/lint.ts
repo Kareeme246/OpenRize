@@ -16,7 +16,7 @@ export interface Comment {
   ranges: [number, number][];
 }
 
-export interface Finding {
+interface Finding {
   file: string;
   line: number;
   rule: "new-comment" | "moved-comment" | "stale-baseline" | "missing-adr";
@@ -77,7 +77,7 @@ function quotedEnd(text: string, from: number, quote: string): number {
   return text.length;
 }
 
-export const lexRust: Lexer = (text) => {
+const lexRust: Lexer = (text) => {
   const spans: Span[] = [];
   let i = 0;
   while (i < text.length) {
@@ -164,7 +164,7 @@ function swiftStringEnd(text: string, from: number): number {
   return text.length;
 }
 
-export const lexSwift: Lexer = (text) => {
+const lexSwift: Lexer = (text) => {
   const spans: Span[] = [];
   let i = 0;
   while (i < text.length) {
@@ -209,7 +209,7 @@ function cLike(lineComments: boolean): Lexer {
   };
 }
 
-export const lexHtml: Lexer = (text) => {
+const lexHtml: Lexer = (text) => {
   const spans: Span[] = [];
   let i = text.indexOf("<!--");
   while (i !== -1) {
@@ -291,13 +291,13 @@ function shellDouble(text: string, from: number, spans: Span[]): number {
   return text.length;
 }
 
-export const lexShell: Lexer = (text) => {
+const lexShell: Lexer = (text) => {
   const spans: Span[] = [];
   shellScan(text, 0, spans, false);
   return spans;
 };
 
-export const lexYaml: Lexer = (text) => {
+const lexYaml: Lexer = (text) => {
   const spans: Span[] = [];
   let offset = 0;
   for (const line of text.split("\n")) {
@@ -325,7 +325,7 @@ export const lexYaml: Lexer = (text) => {
   return spans;
 };
 
-export const lexToml: Lexer = (text) => {
+const lexToml: Lexer = (text) => {
   const spans: Span[] = [];
   let i = 0;
   while (i < text.length) {
@@ -347,7 +347,7 @@ export const lexToml: Lexer = (text) => {
   return spans;
 };
 
-export const lexNsis: Lexer = (text) => {
+const lexNsis: Lexer = (text) => {
   const spans: Span[] = [];
   let i = 0;
   while (i < text.length) {
@@ -461,7 +461,7 @@ const LINE_DIRECTIVES = [
 ];
 const BLOCK_DIRECTIVES = [/^SAFETY:/];
 const LICENCE = /\b(SPDX-License-Identifier|Copyright|Licensed under)\b/i;
-export const ADR_POINTER = /^See (docs\/adr\/\d{4}-[a-z0-9-]+\.md)\.?$/;
+const ADR_POINTER = /^See (docs\/adr\/\d{4}-[a-z0-9-]+\.md)\.?$/;
 
 function marker(text: string, span: Span): string {
   return (
@@ -473,7 +473,7 @@ function lineDirective(body: string): boolean {
   return LINE_DIRECTIVES.some((re) => re.test(body));
 }
 
-export function hashBody(body: string): string {
+function hashBody(body: string): string {
   return createHash("sha1")
     .update(body.replace(/\s+/g, " "))
     .digest("hex")
@@ -647,7 +647,7 @@ export function extractComments(file: string, raw: string): Comment[] {
   });
 }
 
-export function listSources(root: string): string[] {
+function listSources(root: string): string[] {
   const out = execFileSync(
     "git",
     [
@@ -675,7 +675,7 @@ export function collect(root: string): Comment[] {
   );
 }
 
-export function preview(body: string): string {
+function preview(body: string): string {
   const flat = body.replace(/\s+/g, " ").trim();
   return flat.length > 72 ? `${flat.slice(0, 71)}…` : flat;
 }

@@ -14,7 +14,7 @@ interface HourRingProps {
   onToggle: () => void;
 }
 
-export function hourProgress(elapsed: number): number {
+function hourProgress(elapsed: number): number {
   return (elapsed % HOUR_MS) / HOUR_MS;
 }
 

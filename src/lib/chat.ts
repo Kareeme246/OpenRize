@@ -33,21 +33,21 @@ export interface ChatFact {
   options: ChatChoice[];
 }
 
-export interface ChatTaken {
+interface ChatTaken {
   id: string;
   description: string;
   status: string;
   ms: number;
 }
 
-export interface ChatTimerChange {
+interface ChatTimerChange {
   id: string;
   label: string;
   running: boolean;
   changes: boolean;
 }
 
-export interface ChatDryRun {
+interface ChatDryRun {
   refused: string | null;
   taken: ChatTaken[];
   timers: ChatTimerChange[];
@@ -97,7 +97,7 @@ export const ACTION_BUSY: Record<ChatAction, string> = {
   timersPause: "Pausing…",
 };
 
-export function chosenBy(card: ChatCard, slot: ChatSlot): ChatCard {
+function chosenBy(card: ChatCard, slot: ChatSlot): ChatCard {
   return {
     ...card,
     facts: {

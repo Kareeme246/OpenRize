@@ -24,7 +24,7 @@ export interface DayTotal {
   slices: Slice[];
 }
 
-export function dayTotals(
+function dayTotals(
   cells: RollupCell[],
   categoryById: Map<string, Category>,
   days: number,

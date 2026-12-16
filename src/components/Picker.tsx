@@ -43,9 +43,7 @@ export interface PickerGroup<T extends string | number> {
   options: PickerOption<T>[];
 }
 
-export type PickerItem<T extends string | number> =
-  | PickerOption<T>
-  | PickerGroup<T>;
+type PickerItem<T extends string | number> = PickerOption<T> | PickerGroup<T>;
 
 function isGroup<T extends string | number>(
   item: PickerItem<T>,

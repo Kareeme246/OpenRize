@@ -1,5 +1,5 @@
-export type BreakSource = "interval" | "scheduled" | "manual" | "idle";
-export type BreakPhase = "idle" | "due" | "nudge" | "onBreak" | "over";
+type BreakSource = "interval" | "scheduled" | "manual" | "idle";
+type BreakPhase = "idle" | "due" | "nudge" | "onBreak" | "over";
 
 export interface ReminderView {
   source: BreakSource;
@@ -26,7 +26,7 @@ export interface BreakView {
   note: string | null;
 }
 
-export interface NextBreak {
+interface NextBreak {
   at: number;
   source: BreakSource;
   label: string;
@@ -58,7 +58,7 @@ export const IDLE_BREAK_STATE: BreakState = {
   stopwatch: null,
 };
 
-export type BreakStatus = "taken" | "skipped" | "missed";
+type BreakStatus = "taken" | "skipped" | "missed";
 
 export interface BreakEntry {
   id: string;

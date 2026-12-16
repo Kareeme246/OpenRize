@@ -10,7 +10,7 @@ import {
 
 export type ToastTone = "neutral" | "success" | "error";
 
-export interface ToastOptions {
+interface ToastOptions {
   message: string;
   tone?: ToastTone;
   duration?: number;

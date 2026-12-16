@@ -74,7 +74,7 @@ export function place(
   return { top, height };
 }
 
-export function hourLabel(ms: number): string {
+function hourLabel(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: "numeric" });
 }
 

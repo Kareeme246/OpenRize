@@ -72,3 +72,4 @@ To add one, take the next number and follow the shape in `.agents/skills/delete-
 | [0064](0064-lint-ratchets.md) | Suppressions, raw design values and file size are held by count ratchets |
 | [0065](0065-no-panics-outside-tests.md) | Rust code outside tests does not unwrap or expect |
 | [0066](0066-typescript-strictness.md) | TypeScript runs with the strict index and optional-property checks |
+| [0067](0067-knip-dead-code.md) | knip is the dead-code gate |

@@ -9,6 +9,9 @@ description = "rize, OpenRize from the terminal"
 name = "rize"
 path = "src/main.rs"
 
+[lints]
+workspace = true
+
 [dependencies]
 openrize-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }

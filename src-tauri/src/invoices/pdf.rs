@@ -303,13 +303,14 @@ struct Flow<'a> {
     ctx: &'a Ctx,
     draft: bool,
     number: String,
-    pages: Vec<Page>,
+    finished: Vec<Page>,
+    current: Page,
     y: f32,
 }
 
 impl<'a> Flow<'a> {
     fn page(&mut self) -> &mut Page {
-        self.pages.last_mut().expect("a page always exists")
+        &mut self.current
     }
 
     fn new_page(&mut self, with_table_header: bool) {
@@ -326,7 +327,8 @@ impl<'a> Flow<'a> {
             BODY,
             MUTED,
         );
-        self.pages.push(page);
+        self.finished
+            .push(std::mem::replace(&mut self.current, page));
         self.y = 104.0;
         if with_table_header {
             self.table_header();
@@ -596,7 +598,8 @@ pub fn render(invoice: &PaperInvoice) -> Result<Vec<u8>, String> {
         ctx: &ctx,
         draft,
         number: invoice.number.clone().unwrap_or_else(|| "DRAFT".into()),
-        pages: vec![first],
+        finished: Vec::new(),
+        current: first,
         y: y + 34.0,
     };
     if flow.y > CONTENT_BOTTOM - 80.0 {
@@ -615,7 +618,8 @@ pub fn render(invoice: &PaperInvoice) -> Result<Vec<u8>, String> {
         flow.section("NOTES", text);
     }
 
-    let mut pages = flow.pages;
+    let mut pages = flow.finished;
+    pages.push(flow.current);
     let count = pages.len();
     for (index, page) in pages.iter_mut().enumerate() {
         page.rule(LEFT, RIGHT, FOOTER_RULE);

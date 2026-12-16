@@ -64,7 +64,7 @@ pub fn run_llama_watchdog() -> Option<i32> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let background = std::env::args().any(|arg| arg == BACKGROUND_ARG);
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if !args.iter().any(|arg| arg == BACKGROUND_ARG) {
                 tray::show_main_window(app);
@@ -96,7 +96,8 @@ pub fn run() {
             let handoff = launch.handoff.clone();
             app.manage(accounts::ActiveAccount::new(root, &launch));
             openrize_core::private_fs::create_dir_all(&dir)?;
-            let lock = openrize_core::state::lock_stores(&dir, true)?.expect("a blocking lock");
+            let lock = openrize_core::state::lock_stores(&dir, true)?
+                .ok_or("the store lock was not taken")?;
             app.manage(rpc::StoresLock(lock));
 
             let state = AppState::load(&dir)
@@ -126,8 +127,8 @@ pub fn run() {
                 app.path()
                     .resolve(ai::embedder::RESOURCE, BaseDirectory::Resource)
                     .ok(),
-            );
-            energy::spawn_sampler(app.handle().clone(), dir.join(activity::DB_FILE));
+            )?;
+            energy::spawn_sampler(app.handle().clone(), dir.join(activity::DB_FILE))?;
             capture::register_sleep_listeners(app.handle().clone());
             spawn_retention_sweeper(app.handle().clone());
             updater::spawn_scheduler(app.handle().clone());
@@ -338,14 +339,19 @@ pub fn run() {
             accounts::resume_paused,
             accounts::dismiss_paused,
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building OpenRize")
-        .run(|app, event| match event {
+        .build(tauri::generate_context!());
+    match app {
+        Ok(app) => app.run(|app, event| match event {
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => tray::show_main_window(app),
             RunEvent::Exit => flush_on_exit(app),
             _ => {}
-        });
+        }),
+        Err(error) => {
+            eprintln!("OpenRize could not start: {error}");
+            std::process::exit(1);
+        }
+    }
 }
 
 pub(crate) fn flush_on_exit(app: &tauri::AppHandle) {

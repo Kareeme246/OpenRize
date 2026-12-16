@@ -17,10 +17,10 @@ struct Fixture {
     mocks: PathBuf,
 }
 
+#[cfg(test)]
 impl Fixture {
     fn new() -> Self {
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../target")
+        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
             .canonicalize()
             .unwrap()
             .join(format!(
@@ -112,6 +112,7 @@ cp "$TEST_ASSETS/${url##*/}" "$output""#,
     }
 }
 
+#[cfg(test)]
 fn pack(assets: &Path) {
     assert!(Command::new("/usr/bin/tar")
         .current_dir(assets)
@@ -121,6 +122,7 @@ fn pack(assets: &Path) {
         .success());
 }
 
+#[cfg(test)]
 fn version_of(binary: &Path) -> String {
     let output = Command::new(binary).arg("--version").output().unwrap();
     assert_success(&output);

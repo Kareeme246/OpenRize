@@ -13,6 +13,7 @@ struct Store {
     root: PathBuf,
 }
 
+#[cfg(test)]
 impl Store {
     fn new() -> Self {
         let root = std::env::temp_dir().join(format!(
@@ -108,6 +109,7 @@ struct Seed {
     loose: String,
 }
 
+#[cfg(test)]
 fn seed(store: &Store) -> Seed {
     store.ok(&["clients", "add", "Acme"]);
     store.ok(&["projects", "add", "Acme site", "--client", "acme"]);
@@ -141,6 +143,7 @@ fn seed(store: &Store) -> Seed {
     }
 }
 
+#[cfg(test)]
 fn strings(value: &Value) -> Vec<&str> {
     value
         .as_array()

@@ -11,6 +11,14 @@ pub struct Span {
     pub end: NaiveDate,
 }
 
+pub fn month_of(today: NaiveDate) -> Span {
+    let first = today - Days::new(u64::from(today.day0()));
+    Span {
+        start: first,
+        end: first + Months::new(1),
+    }
+}
+
 pub fn named(word: &str, today: NaiveDate) -> Option<Span> {
     let day = |date: NaiveDate| Span {
         start: date,

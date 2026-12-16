@@ -1115,7 +1115,7 @@ fn run(args: &Args) -> Result<Outcome, Response> {
         Command::Projects { command } => match command {
             ProjectsCommand::List => ask(Operation::ProjectsList {}),
             ProjectsCommand::Show { project } => {
-                let month = dates::named("this-month", today).expect("this-month");
+                let month = dates::month_of(today);
                 ask(Operation::ProjectShow {
                     project: project.clone(),
                     range_start: dates::day_start(month.start),

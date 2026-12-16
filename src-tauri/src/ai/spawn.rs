@@ -25,7 +25,8 @@ pub fn command(program: impl AsRef<OsStr>) -> Command {
     command
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use super::*;
 

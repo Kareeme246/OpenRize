@@ -105,9 +105,9 @@ pub fn low_power_mode() -> bool {
 
 pub const HAS_ENERGY_COUNTER: bool = native::HAS_ENERGY_COUNTER;
 
-pub fn spawn_sampler(app: AppHandle, db_path: PathBuf) {
+pub fn spawn_sampler(app: AppHandle, db_path: PathBuf) -> std::io::Result<()> {
     if !HAS_ENERGY_COUNTER {
-        return;
+        return Ok(());
     }
     let running = Arc::new(AtomicBool::new(true));
     let handle = app.clone();
@@ -128,7 +128,7 @@ pub fn spawn_sampler(app: AppHandle, db_path: PathBuf) {
 
             run_sampler_loop(handle, conn, running);
         })
-        .expect("spawn energy sampler");
+        .map(drop)
 }
 
 fn run_sampler_loop(app: AppHandle, conn: Connection, running: Arc<AtomicBool>) {
@@ -273,7 +273,7 @@ pub fn get_summary(
     let battery_info = battery.unwrap_or_else(read_battery_info);
 
     let samples_count = samples.len() as u32;
-    if samples.is_empty() {
+    let Some(latest_sample) = samples.last() else {
         let current_power = latest_power_override.unwrap_or(0.0);
         let impact = impact_level_for_power(current_power);
         return Ok(EnergySummary {
@@ -292,7 +292,7 @@ pub fn get_summary(
             samples_count: 0,
             window_days: days,
         });
-    }
+    };
 
     let mut total_energy_nj: u64 = 0;
     let mut ai_energy_nj: u64 = 0;
@@ -322,7 +322,6 @@ pub fn get_summary(
         0.05
     };
 
-    let latest_sample = samples.last().unwrap();
     let current_power = latest_power_override.unwrap_or(latest_sample.power_watts);
     let current_impact = impact_level_for_power(current_power);
 

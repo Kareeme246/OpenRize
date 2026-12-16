@@ -99,17 +99,14 @@ fn pav(blocks: impl IntoIterator<Item = Block>) -> Vec<Block> {
     let mut out: Vec<Block> = Vec::new();
     for block in blocks {
         out.push(block);
-        while out.len() >= 2 {
-            let last = out[out.len() - 1];
-            let before = out[out.len() - 2];
+        while let [.., before, last] = out.as_mut_slice() {
             if before.mean() <= last.mean() {
                 break;
             }
+            before.sum_x += last.sum_x;
+            before.sum_y += last.sum_y;
+            before.n += last.n;
             out.pop();
-            let merged = out.last_mut().expect("two blocks");
-            merged.sum_x += last.sum_x;
-            merged.sum_y += last.sum_y;
-            merged.n += last.n;
         }
     }
     out

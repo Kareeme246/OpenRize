@@ -9,7 +9,8 @@ use crate::activity::{segment_from_row, ActivitySegment, ActivityStore, KIND_BRE
 use crate::ai::rules::Rule;
 use crate::err;
 use crate::models::{NewClient, NewProject};
-use crate::palette::PALETTE;
+use crate::palette;
+use crate::pattern::{matches, Pattern};
 
 pub const ORIGIN_HINT: &str = "hint";
 const MIN_KEYWORD_CHARS: usize = 3;
@@ -23,15 +24,13 @@ pub struct Hint {
     pub rule: Option<(&'static str, String)>,
 }
 
-static DOMAIN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$").expect("domain regex")
-});
+static DOMAIN: Pattern =
+    LazyLock::new(|| Regex::new(r"(?i)^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$"));
 
-static WINDOWS_PATH: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:~\\|[A-Za-z]:[\\/]|\\\\)").expect("windows path regex"));
+static WINDOWS_PATH: Pattern = LazyLock::new(|| Regex::new(r"^(?:~\\|[A-Za-z]:[\\/]|\\\\)"));
 
 fn classify(text: &str) -> Option<(&'static str, String)> {
-    if text.starts_with("~/") || text.starts_with('/') || WINDOWS_PATH.is_match(text) {
+    if text.starts_with("~/") || text.starts_with('/') || matches(&WINDOWS_PATH, text) {
         return Some((
             "path_prefix",
             text.trim_end_matches(['/', '\\']).to_string(),
@@ -42,11 +41,11 @@ fn classify(text: &str) -> Option<(&'static str, String)> {
         .or_else(|| text.strip_prefix("http://"))
         .unwrap_or(text);
     if let Some((host, _)) = bare.split_once('/') {
-        if DOMAIN.is_match(host) {
+        if matches(&DOMAIN, host) {
             return Some(("url_prefix", bare.trim_end_matches('/').to_string()));
         }
     }
-    if DOMAIN.is_match(bare) {
+    if matches(&DOMAIN, bare) {
         return Some(("domain", bare.to_ascii_lowercase()));
     }
     if text.chars().count() < MIN_KEYWORD_CHARS {
@@ -308,11 +307,10 @@ const CODE_ROOTS: &str = "Code|code|Projects|projects|src|dev|Developer|develope
 /// A repository path in a window title: under the home folder (`~`, a macOS/Linux home, a Windows
 /// profile, WSL's view of one) or straight under a drive (`D:\Code\app`), in either separator, with
 /// `Documents`, `Desktop` or OneDrive between. Windows paths are case-insensitive, so this is too.
-static TITLE_PATH: LazyLock<Regex> = LazyLock::new(|| {
+static TITLE_PATH: Pattern = LazyLock::new(|| {
     Regex::new(&format!(
         r"(?i)(?:(?P<home>~|/Users/[^/\s]+|/home/[^/\s]+|/mnt/[a-z]/Users/[^/\s]+|[a-z]:[\\/]Users[\\/][^\\/\s]+)|(?P<drive>[a-z]:))(?P<mid>[\\/](?:Documents|Desktop|OneDrive[^\\/\s]*))?[\\/](?P<root>{CODE_ROOTS})[\\/](?P<name>[a-z0-9][a-z0-9._-]*)"
     ))
-    .expect("title path regex")
 });
 
 const FORGES: [&str; 4] = ["github.com", "gitlab.com", "bitbucket.org", "codeberg.org"];
@@ -352,8 +350,7 @@ const EDITORS: [&str; 12] = [
     "Android Studio",
 ];
 
-static FOLDER_NAME: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_-]{1,59}$").expect("folder regex"));
+static FOLDER_NAME: Pattern = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_-]{1,59}$"));
 
 const GENERIC_TITLES: [&str; 8] = [
     "welcome",
@@ -388,7 +385,10 @@ fn candidates(segment: &ActivitySegment) -> Vec<(String, String)> {
         }
     }
 
-    for capture in TITLE_PATH.captures_iter(&segment.title) {
+    for capture in TITLE_PATH
+        .iter()
+        .flat_map(|re| re.captures_iter(&segment.title))
+    {
         let name = capture["name"].trim_end_matches(['.', '-', '_']);
         if !name.is_empty() {
             let base = capture.name("drive").map_or("~", |drive| drive.as_str());
@@ -410,7 +410,7 @@ fn candidates(segment: &ActivitySegment) -> Vec<(String, String)> {
         let title = segment.title.replace(" — ", " - ").replace(" – ", " - ");
         for piece in title.split(" - ") {
             let piece = piece.trim();
-            if FOLDER_NAME.is_match(piece)
+            if matches(&FOLDER_NAME, piece)
                 && !piece.eq_ignore_ascii_case(app)
                 && !GENERIC_TITLES.contains(&piece.to_ascii_lowercase().as_str())
             {
@@ -720,7 +720,7 @@ pub fn import_csv(
             NewProject {
                 client_id,
                 name,
-                color: PALETTE[(summary.created as usize) % PALETTE.len()].clone(),
+                color: palette::pick(summary.created as usize),
                 description: None,
                 ai_hints: None,
                 status: None,
@@ -767,7 +767,7 @@ mod tests {
         NewProject {
             client_id: None,
             name: name.to_string(),
-            color: PALETTE[0].clone(),
+            color: palette::pick(0),
             description: None,
             ai_hints: hints.map(str::to_string),
             status: None,

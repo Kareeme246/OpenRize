@@ -133,6 +133,7 @@ fn current_uid() -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::DirBuilderExt;
     use std::time::{Duration, Instant};
 
     use crate::ipc::{serve_retrying, Endpoint};
@@ -142,7 +143,11 @@ mod tests {
     fn an_endpoint_that_cannot_be_taken_yet_is_served_once_it_can() {
         let data_dir = std::env::temp_dir().join(format!("rize-ipc-retry-{}", std::process::id()));
         let socket = Endpoint::new(&data_dir).unwrap().address.socket;
-        std::fs::create_dir_all(socket.parent().unwrap()).unwrap();
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(socket.parent().unwrap())
+            .unwrap();
         std::fs::write(&socket, "in the way").unwrap();
 
         let endpoint = Endpoint::new(&data_dir).unwrap();

@@ -2987,6 +2987,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         {
             let mut store = ActivityStore::load(&dir).unwrap();
+            store.tracking_hours.enabled = false;
             store.tick(sample("Code", "main.rs"), 0, 1_000).unwrap();
         }
         let reloaded = ActivityStore::load(&dir).unwrap();

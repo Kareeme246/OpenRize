@@ -54,7 +54,7 @@ pub fn spawn(
     ml_dir: PathBuf,
     models_dir: PathBuf,
     embedder_model: Option<PathBuf>,
-) {
+) -> std::io::Result<()> {
     std::thread::Builder::new()
         .name("ai-worker".to_string())
         .spawn(move || match Connection::open(&db_path) {
@@ -64,7 +64,7 @@ pub fn spawn(
             }
             Err(error) => eprintln!("ai worker could not open the database: {error}"),
         })
-        .expect("spawn ai worker");
+        .map(drop)
 }
 
 struct Worker {

@@ -70,3 +70,4 @@ To add one, take the next number and follow the shape in `.agents/skills/delete-
 | [0062](0062-ai-chat-commands.md) | The AI chat proposes rize commands from copied words and Rust decides every value |
 | [0063](0063-release-notes.md) | Release notes are a committed file per version and the generated body is the fallback |
 | [0064](0064-lint-ratchets.md) | Suppressions, raw design values and file size are held by count ratchets |
+| [0065](0065-no-panics-outside-tests.md) | Rust code outside tests does not unwrap or expect |

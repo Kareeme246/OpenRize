@@ -7,31 +7,54 @@ use std::process::Command;
 
 use sha2::{Digest, Sha256};
 
-fn main() {
+type BuildResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+trait Context<T> {
+    fn context(self, what: &str) -> BuildResult<T>;
+}
+
+impl<T, E: std::fmt::Display> Context<T> for Result<T, E> {
+    fn context(self, what: &str) -> BuildResult<T> {
+        self.map_err(|error| format!("{what}: {error}").into())
+    }
+}
+
+impl<T> Context<T> for Option<T> {
+    fn context(self, what: &str) -> BuildResult<T> {
+        self.ok_or_else(|| what.into())
+    }
+}
+
+fn env_path(name: &str) -> BuildResult<PathBuf> {
+    Ok(PathBuf::from(env::var_os(name).context(name)?))
+}
+
+fn main() -> BuildResult {
     println!("cargo:rustc-env=OPENRIZE_EMBEDDER_FILE={}", EMBEDDER.file);
     println!("cargo:rustc-env=OPENRIZE_EMBEDDER_TAG={}", EMBEDDER.tag());
 
     let os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if os == "macos" {
-        build_ml_sidecar();
+        build_ml_sidecar()?;
     }
     if os == "macos" || os == "windows" {
-        build_cli_sidecar();
-        stage_llama_server();
-        stage_embedder();
+        build_cli_sidecar()?;
+        stage_llama_server()?;
+        stage_embedder()?;
     }
-    tauri_build::build()
+    tauri_build::build();
+    Ok(())
 }
 
-fn build_cli_sidecar() {
+fn build_cli_sidecar() -> BuildResult {
     println!("cargo:rerun-if-changed=cli/Cargo.toml");
     println!("cargo:rerun-if-changed=cli/src");
     println!("cargo:rerun-if-changed=core/Cargo.toml");
     println!("cargo:rerun-if-changed=core/src");
-    let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
-    let target = env::var("TARGET").expect("TARGET");
-    let output = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("cli-target");
-    let status = Command::new(env::var_os("CARGO").expect("CARGO"))
+    let manifest = env_path("CARGO_MANIFEST_DIR")?;
+    let target = env::var("TARGET").context("TARGET")?;
+    let output = env_path("OUT_DIR")?.join("cli-target");
+    let status = Command::new(env_path("CARGO")?)
         .args([
             "build",
             "--locked",
@@ -47,8 +70,10 @@ fn build_cli_sidecar() {
         .arg(&output)
         .env_remove("RUSTC_WORKSPACE_WRAPPER")
         .status()
-        .expect("could not build the CLI sidecar");
-    assert!(status.success(), "CLI sidecar build failed: {status}");
+        .context("could not build the CLI sidecar")?;
+    if !status.success() {
+        return Err(format!("CLI sidecar build failed: {status}").into());
+    }
     let suffix = if target.contains("windows") {
         ".exe"
     } else {
@@ -59,18 +84,19 @@ fn build_cli_sidecar() {
         .join("binaries")
         .join(format!("rize-{target}{suffix}"));
     if !matches!((fs::read(&built), fs::read(&staged)), (Ok(a), Ok(b)) if a == b) {
-        fs::create_dir_all(staged.parent().expect("binaries dir")).expect("binaries dir");
-        fs::copy(built, &staged).expect("could not stage the CLI sidecar");
+        fs::create_dir_all(staged.parent().context("binaries dir")?).context("binaries dir")?;
+        fs::copy(built, &staged).context("could not stage the CLI sidecar")?;
     }
+    Ok(())
 }
 
-fn build_ml_sidecar() {
+fn build_ml_sidecar() -> BuildResult {
     println!("cargo:rerun-if-changed=swift/Package.swift");
     println!("cargo:rerun-if-changed=swift/Sources");
 
-    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let manifest_dir = env_path("CARGO_MANIFEST_DIR")?;
     let package = manifest_dir.join("swift");
-    let target = env::var("TARGET").expect("TARGET");
+    let target = env::var("TARGET").context("TARGET")?;
     let arch = if target.starts_with("x86_64") {
         "x86_64"
     } else {
@@ -91,12 +117,13 @@ fn build_ml_sidecar() {
         .args(args)
         .arg(&package)
         .status()
-        .unwrap_or_else(|error| panic!("could not run `swift build` for the ML sidecar: {error}"));
+        .context("could not run `swift build` for the ML sidecar")?;
     if !status.success() {
-        panic!(
+        return Err(format!(
             "`swift build` for the ML sidecar failed ({status}). It needs Xcode 26+ \
              (the Foundation Models SDK); see src-tauri/swift/."
-        );
+        )
+        .into());
     }
 
     let output = Command::new("swift")
@@ -104,8 +131,8 @@ fn build_ml_sidecar() {
         .arg(&package)
         .arg("--show-bin-path")
         .output()
-        .expect("could not ask swift for the sidecar bin path");
-    let bin_dir = String::from_utf8(output.stdout).expect("utf-8 bin path");
+        .context("could not ask swift for the sidecar bin path")?;
+    let bin_dir = String::from_utf8(output.stdout).context("utf-8 bin path")?;
     let built = Path::new(bin_dir.trim()).join("openrize-ml");
 
     let staged = manifest_dir
@@ -116,15 +143,14 @@ fn build_ml_sidecar() {
         (Ok(fresh), Ok(current)) if fresh == current
     );
     if !unchanged {
-        fs::create_dir_all(staged.parent().expect("binaries dir"))
-            .expect("could not create src-tauri/binaries");
-        fs::copy(&built, &staged).unwrap_or_else(|error| {
-            panic!(
-                "could not stage the ML sidecar at {}: {error}",
-                staged.display()
-            )
-        });
+        fs::create_dir_all(staged.parent().context("binaries dir")?)
+            .context("could not create src-tauri/binaries")?;
+        fs::copy(&built, &staged).context(&format!(
+            "could not stage the ML sidecar at {}",
+            staged.display()
+        ))?;
     }
+    Ok(())
 }
 
 // See docs/adr/0012-bundled-ai-runtime.md
@@ -167,16 +193,18 @@ const LLAMA_WINDOWS_DLLS: [&str; 6] = [
     "ggml.dll",
 ];
 
-fn stage_llama_server() {
+fn stage_llama_server() -> BuildResult {
     println!("cargo:rerun-if-changed=llama.cpp-LICENSE");
-    let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
-    let target = env::var("TARGET").expect("TARGET");
+    let manifest = env_path("CARGO_MANIFEST_DIR")?;
+    let target = env::var("TARGET").context("TARGET")?;
     let (asset, windows) = if target == "aarch64-apple-darwin" {
         (&LLAMA_MACOS_ARM64, false)
     } else if target.starts_with("x86_64-pc-windows") {
         (&LLAMA_WINDOWS_VULKAN_X64, true)
     } else {
-        panic!("no bundled llama.cpp {LLAMA_BUILD} runtime for target {target}");
+        return Err(
+            format!("no bundled llama.cpp {LLAMA_BUILD} runtime for target {target}").into(),
+        );
     };
     let binaries = manifest.join("binaries");
     let runtime = binaries.join(if windows {
@@ -195,42 +223,40 @@ fn stage_llama_server() {
         && server.exists()
         && runtime.is_dir();
     if !current {
-        let archive = fetch_llama_archive(&binaries.join("llama-cache"), asset);
+        let archive = fetch_llama_archive(&binaries.join("llama-cache"), asset)?;
         let _ = fs::remove_file(&stamp_path);
         let _ = fs::remove_dir_all(&runtime);
-        fs::create_dir_all(&runtime).expect("could not create the llama runtime dir");
+        fs::create_dir_all(&runtime).context("could not create the llama runtime dir")?;
         fs::copy(
             manifest.join("llama.cpp-LICENSE"),
             runtime.join("llama.cpp-LICENSE"),
         )
-        .expect("could not stage the llama.cpp license");
+        .context("could not stage the llama.cpp license")?;
         if windows {
-            stage_llama_windows(&archive, &runtime, &server);
+            stage_llama_windows(&archive, &runtime, &server)?;
         } else {
-            stage_llama_macos(&archive, &runtime, &server);
+            stage_llama_macos(&archive, &runtime, &server)?;
         }
-        fs::write(&stamp_path, stamp).expect("could not write the llama runtime stamp");
+        fs::write(&stamp_path, stamp).context("could not write the llama runtime stamp")?;
     }
     if !windows {
-        let profile_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"))
-            .ancestors()
-            .nth(3)
-            .expect("target profile dir")
-            .to_path_buf();
-        for entry in fs::read_dir(&runtime).expect("llama runtime dir") {
-            let entry = entry.expect("llama runtime entry");
+        let out_dir = env_path("OUT_DIR")?;
+        let profile_dir = out_dir.ancestors().nth(3).context("target profile dir")?;
+        for entry in fs::read_dir(&runtime).context("llama runtime dir")? {
+            let entry = entry.context("llama runtime entry")?;
             if entry.path().extension().is_some_and(|e| e == "dylib") {
-                copy_if_changed(&entry.path(), &profile_dir.join(entry.file_name()));
+                copy_if_changed(&entry.path(), &profile_dir.join(entry.file_name()))?;
             }
         }
     }
+    Ok(())
 }
 
-fn copy_if_changed(from: &Path, to: &Path) {
+fn copy_if_changed(from: &Path, to: &Path) -> BuildResult {
     if !matches!((fs::read(from), fs::read(to)), (Ok(a), Ok(b)) if a == b) {
-        fs::copy(from, to)
-            .unwrap_or_else(|error| panic!("could not copy {}: {error}", from.display()));
+        fs::copy(from, to).context(&format!("could not copy {}", from.display()))?;
     }
+    Ok(())
 }
 
 struct EmbedderAsset {
@@ -256,25 +282,25 @@ impl EmbedderAsset {
     }
 }
 
-fn stage_embedder() {
-    let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+fn stage_embedder() -> BuildResult {
+    let manifest = env_path("CARGO_MANIFEST_DIR")?;
     let models = manifest.join("binaries/models");
     let staged = models.join(EMBEDDER.file);
     println!("cargo:rerun-if-changed={}", staged.display());
     if sha256_hex(&staged).as_deref() == Some(EMBEDDER.sha256) {
-        return;
+        return Ok(());
     }
     let verified = fetch_verified(
         &manifest.join("binaries/llama-cache"),
         EMBEDDER.file,
         EMBEDDER.url,
         EMBEDDER.sha256,
-    );
-    fs::create_dir_all(&models).expect("could not create binaries/models");
-    copy_if_changed(&verified, &staged);
+    )?;
+    fs::create_dir_all(&models).context("could not create binaries/models")?;
+    copy_if_changed(&verified, &staged)
 }
 
-fn fetch_llama_archive(cache: &Path, asset: &LlamaAsset) -> PathBuf {
+fn fetch_llama_archive(cache: &Path, asset: &LlamaAsset) -> BuildResult<PathBuf> {
     let url = format!(
         "https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_BUILD}/{}",
         asset.file
@@ -282,12 +308,12 @@ fn fetch_llama_archive(cache: &Path, asset: &LlamaAsset) -> PathBuf {
     fetch_verified(cache, asset.file, &url, asset.sha256)
 }
 
-fn fetch_verified(cache: &Path, file: &str, url: &str, sha256: &str) -> PathBuf {
+fn fetch_verified(cache: &Path, file: &str, url: &str, sha256: &str) -> BuildResult<PathBuf> {
     let path = cache.join(file);
     if sha256_hex(&path).as_deref() == Some(sha256) {
-        return path;
+        return Ok(path);
     }
-    fs::create_dir_all(cache).expect("could not create binaries/llama-cache");
+    fs::create_dir_all(cache).context("could not create binaries/llama-cache")?;
     let part = cache.join(format!("{file}.part"));
     let status = Command::new("curl")
         .args(["--fail", "--silent", "--show-error", "--location"])
@@ -295,15 +321,20 @@ fn fetch_verified(cache: &Path, file: &str, url: &str, sha256: &str) -> PathBuf 
         .arg(&part)
         .arg(url)
         .status()
-        .unwrap_or_else(|error| panic!("could not run curl to fetch {url}: {error}"));
-    assert!(status.success(), "downloading {url} failed: {status}");
+        .context(&format!("could not run curl to fetch {url}"))?;
+    if !status.success() {
+        return Err(format!("downloading {url} failed: {status}").into());
+    }
     let actual = sha256_hex(&part);
     if actual.as_deref() != Some(sha256) {
         let _ = fs::remove_file(&part);
-        panic!("{url} has SHA-256 {actual:?}, expected {sha256}; refusing to bundle it");
+        return Err(format!(
+            "{url} has SHA-256 {actual:?}, expected {sha256}; refusing to bundle it"
+        )
+        .into());
     }
-    fs::rename(&part, &path).expect("could not cache the download");
-    path
+    fs::rename(&part, &path).context("could not cache the download")?;
+    Ok(path)
 }
 
 fn sha256_hex(path: &Path) -> Option<String> {
@@ -327,23 +358,25 @@ fn sha256_hex(path: &Path) -> Option<String> {
 }
 
 #[cfg(unix)]
-fn make_executable(path: &Path) {
+fn make_executable(path: &Path) -> BuildResult {
     use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("chmod");
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).context("chmod")
 }
 
 #[cfg(not(unix))]
-fn make_executable(_: &Path) {}
+fn make_executable(_: &Path) -> BuildResult {
+    Ok(())
+}
 
-fn stage_llama_macos(archive: &Path, runtime: &Path, server: &Path) {
+fn stage_llama_macos(archive: &Path, runtime: &Path, server: &Path) -> BuildResult {
     let mut files: HashMap<String, Vec<u8>> = HashMap::new();
     let mut links: HashMap<String, String> = HashMap::new();
-    let decoder = flate2::read::GzDecoder::new(File::open(archive).expect("llama archive"));
+    let decoder = flate2::read::GzDecoder::new(File::open(archive).context("llama archive")?);
     for entry in tar::Archive::new(decoder)
         .entries()
-        .expect("llama archive entries")
+        .context("llama archive entries")?
     {
-        let mut entry = entry.expect("llama archive entry");
+        let mut entry = entry.context("llama archive entry")?;
         let Some(name) = entry
             .path()
             .ok()
@@ -361,32 +394,34 @@ fn stage_llama_macos(archive: &Path, runtime: &Path, server: &Path) {
             }
         } else if entry.header().entry_type().is_file() {
             let mut bytes = Vec::new();
-            entry.read_to_end(&mut bytes).expect("llama archive file");
+            entry
+                .read_to_end(&mut bytes)
+                .context("llama archive file")?;
             files.insert(name, bytes);
         }
     }
-    let resolve = |name: &str| -> Vec<u8> {
+    let resolve = |name: &str| -> BuildResult<Vec<u8>> {
         let mut current = name.to_string();
         for _ in 0..4 {
             if let Some(bytes) = files.get(&current) {
-                return bytes.clone();
+                return Ok(bytes.clone());
             }
             match links.get(&current) {
                 Some(next) => current = next.clone(),
                 None => break,
             }
         }
-        panic!("llama.cpp {LLAMA_BUILD} archive has no {name}");
+        Err(format!("llama.cpp {LLAMA_BUILD} archive has no {name}").into())
     };
 
     for name in LLAMA_MACOS_DYLIBS {
         let path = runtime.join(name);
-        fs::write(&path, resolve(name)).expect("could not stage a llama dylib");
-        make_executable(&path);
+        fs::write(&path, resolve(name)?).context("could not stage a llama dylib")?;
+        make_executable(&path)?;
     }
 
-    fs::write(server, resolve("llama-server")).expect("could not stage llama-server");
-    make_executable(server);
+    fs::write(server, resolve("llama-server")?).context("could not stage llama-server")?;
+    make_executable(server)?;
     run_tool(
         "install_name_tool",
         &[
@@ -394,7 +429,7 @@ fn stage_llama_macos(archive: &Path, runtime: &Path, server: &Path) {
             "@executable_path/../Frameworks".as_ref(),
             server.as_os_str(),
         ],
-    );
+    )?;
     run_tool(
         "codesign",
         &[
@@ -403,24 +438,30 @@ fn stage_llama_macos(archive: &Path, runtime: &Path, server: &Path) {
             "-".as_ref(),
             server.as_os_str(),
         ],
-    );
+    )
 }
 
-fn run_tool(tool: &str, args: &[&std::ffi::OsStr]) {
+fn run_tool(tool: &str, args: &[&std::ffi::OsStr]) -> BuildResult {
     let status = Command::new(tool)
         .args(args)
         .status()
-        .unwrap_or_else(|error| panic!("could not run {tool}: {error}"));
-    assert!(status.success(), "{tool} failed: {status}");
+        .context(&format!("could not run {tool}"))?;
+    if !status.success() {
+        return Err(format!("{tool} failed: {status}").into());
+    }
+    Ok(())
 }
 
-fn stage_llama_windows(archive: &Path, runtime: &Path, server: &Path) {
-    let mut zip = zip::ZipArchive::new(File::open(archive).expect("llama archive"))
-        .expect("llama archive is not a zip");
+fn stage_llama_windows(archive: &Path, runtime: &Path, server: &Path) -> BuildResult {
+    let mut zip = zip::ZipArchive::new(File::open(archive).context("llama archive")?)
+        .context("llama archive is not a zip")?;
     let mut found = Vec::new();
     for index in 0..zip.len() {
-        let mut file = zip.by_index(index).expect("llama archive entry");
-        let name = file.name().expect("llama archive entry name").into_owned();
+        let mut file = zip.by_index(index).context("llama archive entry")?;
+        let name = file
+            .name()
+            .context("llama archive entry name")?
+            .into_owned();
         let is_backend = name.starts_with("ggml-")
             && name.ends_with(".dll")
             && (name == "ggml-base.dll"
@@ -438,8 +479,8 @@ fn stage_llama_windows(archive: &Path, runtime: &Path, server: &Path) {
             continue;
         };
         let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes).expect("llama archive file");
-        fs::write(&destination, bytes).expect("could not stage a llama file");
+        file.read_to_end(&mut bytes).context("llama archive file")?;
+        fs::write(&destination, bytes).context("could not stage a llama file")?;
         found.push(name);
     }
     let required = LLAMA_WINDOWS_DLLS.iter().copied().chain([
@@ -448,13 +489,12 @@ fn stage_llama_windows(archive: &Path, runtime: &Path, server: &Path) {
         "ggml-vulkan.dll",
     ]);
     for name in required {
-        assert!(
-            found.iter().any(|f| f == name),
-            "llama.cpp {LLAMA_BUILD} archive has no {name}"
-        );
+        if !found.iter().any(|f| f == name) {
+            return Err(format!("llama.cpp {LLAMA_BUILD} archive has no {name}").into());
+        }
     }
-    assert!(
-        found.iter().any(|f| f.starts_with("ggml-cpu-")),
-        "llama.cpp {LLAMA_BUILD} archive has no CPU backend"
-    );
+    if !found.iter().any(|f| f.starts_with("ggml-cpu-")) {
+        return Err(format!("llama.cpp {LLAMA_BUILD} archive has no CPU backend").into());
+    }
+    Ok(())
 }

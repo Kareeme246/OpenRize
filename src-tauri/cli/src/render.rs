@@ -1,5 +1,5 @@
 use chrono::{Local, TimeZone};
-use openrize_core::palette::PALETTE;
+use openrize_core::palette;
 use serde_json::Value;
 
 use crate::{
@@ -16,7 +16,7 @@ pub fn color_for(name: &str) -> String {
         hash ^= u32::from(unit);
         hash = hash.wrapping_mul(0x01000193);
     }
-    PALETTE[hash as usize % PALETTE.len()].clone()
+    palette::pick(hash as usize)
 }
 
 pub fn redact(value: &mut Value) {

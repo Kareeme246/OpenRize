@@ -12,6 +12,7 @@ struct Store {
     root: PathBuf,
 }
 
+#[cfg(test)]
 impl Store {
     fn new() -> Self {
         let root = std::env::temp_dir().join(format!(
@@ -187,6 +188,7 @@ fn edits_and_reports_with_the_app_closed() {
     );
 }
 
+#[cfg(test)]
 fn day(store: &Store) -> Vec<(String, String, String, String)> {
     let list = store.ok(&["entries", "list", "--from", "2026-09-01", "--limit", "50"]);
     let mut rows: Vec<_> = list["entries"]

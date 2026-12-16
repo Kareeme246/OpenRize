@@ -1,9 +1,15 @@
 use std::sync::LazyLock;
 
 pub static PALETTE: LazyLock<Vec<String>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../src/lib/palette.json"))
-        .expect("src/lib/palette.json is a JSON array of colours")
+    serde_json::from_str(include_str!("../../../src/lib/palette.json")).unwrap_or_default()
 });
+
+pub fn pick(index: usize) -> String {
+    PALETTE
+        .get(index % PALETTE.len().max(1))
+        .cloned()
+        .unwrap_or_default()
+}
 
 #[cfg(test)]
 mod tests {

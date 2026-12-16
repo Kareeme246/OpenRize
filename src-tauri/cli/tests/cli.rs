@@ -11,6 +11,7 @@ struct Fixture {
     root: PathBuf,
 }
 
+#[cfg(test)]
 impl Fixture {
     fn new() -> Self {
         let root = std::env::temp_dir().join(format!(

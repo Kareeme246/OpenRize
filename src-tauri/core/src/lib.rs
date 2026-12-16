@@ -10,6 +10,7 @@ pub mod migrations;
 pub mod models;
 pub mod palette;
 pub mod paths;
+mod pattern;
 pub mod private_fs;
 pub mod projects;
 pub mod protocol;

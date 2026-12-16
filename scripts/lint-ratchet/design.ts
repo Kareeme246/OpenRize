@@ -7,11 +7,12 @@ const PREFIX = "raw-design-value:";
 
 export function parseReport(report: string): Counts {
   const counts: Counts = new Map();
-  for (const line of report.split("\n")) {
+  for (const line of report.split(/\r?\n/)) {
     const m = /^::(\w+) title=plugin,file=([^,]+),[^:]*::(.*)$/.exec(line);
     if (!m) continue;
-    const [, level, file, message] = m;
-    if (file === undefined || message === undefined) continue;
+    const [, level, path, message] = m;
+    if (path === undefined || message === undefined) continue;
+    const file = path.replaceAll("\\", "/");
     if (!message.startsWith(PREFIX))
       throw new Error(`${file}: the design plugin failed: ${message}`);
     if (level !== "warning")
@@ -24,8 +25,9 @@ export function parseReport(report: string): Counts {
 function lint(root: string): string {
   try {
     return execFileSync(
-      join(root, "node_modules", ".bin", "biome"),
+      process.execPath,
       [
+        join(root, "node_modules", "@biomejs", "biome", "bin", "biome"),
         "lint",
         "--only=plugin",
         "--reporter=github",
@@ -41,9 +43,9 @@ function lint(root: string): string {
       },
     );
   } catch (error) {
-    const out = (error as { stdout?: string; stderr?: string }) ?? {};
+    const out = error as { message?: string; stdout?: string; stderr?: string };
     throw new Error(
-      `biome lint --only=plugin failed:\n${out.stdout ?? ""}${out.stderr ?? ""}`,
+      `biome lint --only=plugin failed: ${out.message ?? ""}\n${out.stdout ?? ""}${out.stderr ?? ""}`,
     );
   }
 }

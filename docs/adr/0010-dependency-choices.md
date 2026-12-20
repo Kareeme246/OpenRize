@@ -20,12 +20,12 @@ Several Cargo dependency choices in `src-tauri/Cargo.toml` and `src-tauri/core/C
 - `tauri-plugin-updater` is used with `default-features = false` and only `rustls-tls` and `system-proxy`, with no `zip` feature.
 - `tauri-plugin-single-instance` keeps one running copy of the app.
 - `user-idle3` is a `cfg(not(windows))` dependency only. On Windows, `idle_ms` in `src-tauri/src/capture/windows.rs` reads `GetLastInputInfo` itself.
-- Windows crates use the versions already in the dependency graph, so builds carry one copy of each: `windows` 0.61 (the version `tao` pulls in) and `windows-registry` 0.6 in both the app and `openrize-core`, and `widestring` 1 in `openrize-core` (the version `interprocess` uses).
+- Windows crates use the versions already in the dependency graph, so builds carry one copy of each: `windows` 0.61 (the version `tao` pulls in) and `windows-registry` 0.6 in both the app and `openrize-core`, `webview2-com` 0.38 in the app (the version `wry` uses, for the WebView2 process-failure event in `src/webview_recovery.rs`), and `widestring` 1 in `openrize-core` (the version `interprocess` uses).
 - In `openrize-core`: `widestring` builds the named pipe security descriptor strings, `windows` compares the pipe peer's user with ours (`src-tauri/core/src/ipc/windows.rs`), and `windows-registry` reads the user `PATH` (`user_path.rs`).
 
 ## Consequences
 
-- Bumping `windows`, `windows-registry` or `widestring` should follow what `tao`, the other dependencies and `interprocess` use, or Windows builds compile two copies.
+- Bumping `windows`, `windows-registry`, `webview2-com` or `widestring` should follow what `tao`, the other dependencies and `interprocess` use, or Windows builds compile two copies.
 - Enabling the updater's `zip` feature, or using `user-idle3` on Windows, reintroduces dead code or the idle wraparound.
 - Removing the single-instance plugin allows two processes to fight over the same open segment.
 

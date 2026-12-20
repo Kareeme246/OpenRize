@@ -1,6 +1,6 @@
 [package]
 name = "openrize"
-version = "0.10.6"
+version = "0.10.7"
 description = "Automatic, private, local-first time tracking for your Mac"
 authors = ["Kareem Elgohry <kareemdev52@gmail.com>"]
 edition = "2021"
@@ -65,6 +65,7 @@ block2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
+webview2-com = "0.38"
 windows = { version = "0.61", features = [
   "Wdk_System_Threading",
   "Win32_Foundation",

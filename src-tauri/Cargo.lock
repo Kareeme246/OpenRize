@@ -3174,7 +3174,7 @@ dependencies = [
 
 [[package]]
 name = "openrize"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "block2",
  "chrono",
@@ -3207,6 +3207,7 @@ dependencies = [
  "url",
  "user-idle3",
  "uuid",
+ "webview2-com",
  "windows 0.61.3",
  "windows-registry",
  "zip",
@@ -3214,7 +3215,7 @@ dependencies = [
 
 [[package]]
 name = "openrize-cli"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "chrono",
  "clap",
@@ -3228,7 +3229,7 @@ dependencies = [
 
 [[package]]
 name = "openrize-core"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "chrono",
  "dirs",

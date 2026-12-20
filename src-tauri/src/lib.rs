@@ -21,6 +21,8 @@ mod pulse;
 mod rpc;
 mod tray;
 mod updater;
+#[cfg(windows)]
+mod webview_recovery;
 
 use openrize_core::{categories, models, paths, projects, reports, settings, timers};
 
@@ -64,12 +66,15 @@ pub fn run_llama_watchdog() -> Option<i32> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let background = std::env::args().any(|arg| arg == BACKGROUND_ARG);
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+    let builder =
+        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if !args.iter().any(|arg| arg == BACKGROUND_ARG) {
                 tray::show_main_window(app);
             }
-        }))
+        }));
+    #[cfg(windows)]
+    let builder = builder.plugin(webview_recovery::init());
+    let app = builder
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("appearance")
                 .js_init_script(settings::appearance_init_script(&settings::config_dir()))

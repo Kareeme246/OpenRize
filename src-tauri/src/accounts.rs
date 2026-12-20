@@ -195,6 +195,12 @@ fn write_handoff(app: &AppHandle, to: Option<&str>, adopt: bool) -> Result<(), S
     .write(&active(app).root)
 }
 
+#[cfg(windows)]
+pub(crate) fn keep_window_across_restart(app: &AppHandle) -> Result<(), String> {
+    let current = active(app).id.clone();
+    write_handoff(app, current.as_deref(), false)
+}
+
 fn restart_when_due(app: AppHandle, started: Instant, to: Option<String>, adopt: bool) {
     std::thread::spawn(move || {
         if let Some(rest) = Duration::from_millis(SWITCH_MIN_MS).checked_sub(started.elapsed()) {
